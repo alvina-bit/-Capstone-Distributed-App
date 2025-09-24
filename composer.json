@@ -1,0 +1,6 @@
+{
+	"type": "project",
+	"scripts": {
+		"run-wtf": "java WTF.java"
+	}
+}
