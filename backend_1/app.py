@@ -7,7 +7,6 @@ app = Flask(__name__)
 # RabbitMQ connection creation
 rabbit_conn = pika.BlockingConnection(pika.ConnectionParameters('localhost', '5672', '/', pika.PlainCredentials('jma88', 'admin')))
 channel = rabbit_conn.channel()
-channel.queue_declare(queue='BE_to_DB')
 
 # PostgreSQL connection
 db = psycopg2.connect(host='35.199.19.234', database='wtfdatabase1', user='jma88', password='Jayden64lol$%')
@@ -21,12 +20,12 @@ def hello_world():
 def send_message():
     data = request.json['message']
     # Publish to RabbitMQ
-    channel.basic_publish(exchange='', routing_key='BE_to_DB', body=data)
+    channel.basic_publish(exchange='', routing_key='backend_to_frontend', body="Hello World")
     return jsonify({"status": "sent", "message": data})
 
 @app.route('/receive', methods=['GET'])
 def receieve_message():
-    method_frame, header_frame, body = channel.basic_get(queue='BE_to_DB')
+    method_frame, header_frame, body = channel.basic_get(queue='backend_to_frontend')
     if method_frame:
             channel.basic_ack(method_frame.delivery_tag)
             return jsonify({"message": body.decode()})
