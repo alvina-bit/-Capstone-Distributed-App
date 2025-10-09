@@ -1,4 +1,4 @@
-// backend.js
+// backend_2.js
 // Backend setup for Frontend
 const amqp = require("amqplib");
 const express = require("express");
