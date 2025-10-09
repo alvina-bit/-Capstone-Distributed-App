@@ -5,7 +5,7 @@ import psycopg2
 app = Flask(__name__)
 
 # RabbitMQ connection creation
-rabbit_conn = pika.BlockingConnection(pika.ConnectionParameters('localhost', 5672, '/', pika.PlainCredentials('jma88', 'admin')))
+rabbit_conn = pika.BlockingConnection(pika.ConnectionParameters('localhost', '5672', '/', pika.PlainCredentials('jma88', 'admin')))
 channel = rabbit_conn.channel()
 channel.queue_declare(queue='BE_to_DB')
 
