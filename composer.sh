@@ -6,6 +6,7 @@
 GREEN="\e[32m"
 RED="\e[31m"
 NO_COLOR="\e[0m"
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 
 # Function to check if a process is running
 check_process() {
@@ -40,7 +41,7 @@ else
 fi
 
 # Start PHP frontend (replace port 7012 and path to your frontend)
-FRONTEND_DIR="frontend"
+FRONTEND_DIR="$SCRIPT_DIR/frontend"
 FRONTEND_PORT=7012
 echo "Starting PHP Frontend..."
 if [ -d "$FRONTEND_DIR" ]; then
@@ -54,7 +55,7 @@ else
 fi
 
 # Start Python backend
-BACKEND_DIR="/home/jma88/IT490/Capstone-Group-05/backend_1"
+BACKEND_DIR="$SCRIPT_DIR/backend_1"
 echo "Starting Python Backend..."
 if [ -d "$BACKEND_DIR" ]; then
 	cd "$BACKEND_DIR" || { echo "Backend directory not found"; exit 1; }
