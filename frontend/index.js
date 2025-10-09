@@ -9,7 +9,7 @@ app.get('/', (req, res) => {
 res.send(`
 <html>
 <head>
-<title>WTF! What's The Function!?</title>
+<title>WTF! Where's The Function!?</title>
 <style>
 body {
 font-family: Arial, sans-serif;
@@ -29,7 +29,7 @@ font-size: 1.2rem;
 </style>
 </head>
 <body>
-<h1>Welcome to WTF! What's The Function!?</h1>
+<h1>Welcome to WTF! Where's The Function!?</h1>
 <p>Explore Night Life Around You!!!.</p>
 </body>
 </html>
