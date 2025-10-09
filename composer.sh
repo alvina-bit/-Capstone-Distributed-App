@@ -40,7 +40,7 @@ else
 fi
 
 # Start PHP frontend (replace port 7012 and path to your frontend)
-FRONTEND_DIR="~/IT490/Capstone-Group-5/frontend/index.js"
+FRONTEND_DIR="frontend"
 FRONTEND_PORT=7012
 echo "Starting PHP Frontend..."
 if [ -d "$FRONTEND_DIR" ]; then
@@ -54,7 +54,7 @@ else
 fi
 
 # Start Python backend
-BACKEND_DIR="~/IT490/Capstone-Group-5/backend_1/app.py"
+BACKEND_DIR="/home/jma88/IT490/Capstone-Group-05/backend_1"
 echo "Starting Python Backend..."
 if [ -d "$BACKEND_DIR" ]; then
 	cd "$BACKEND_DIR" || { echo "Backend directory not found"; exit 1; }
