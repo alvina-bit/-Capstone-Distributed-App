@@ -1,0 +1,53 @@
+#!/bin/bash
+
+# setup.sh - Install all dependencies for WTF?! project
+
+# Exit immediately if a command fails
+set -e
+
+# Colors for output
+GREEN="\e[32m"
+RED="\e[31m"
+NC="\e[0m"
+
+echo -e "${GREEN}Starting setup for WTF?! project${NC}"
+
+##################################
+# Update system packages
+##################################
+echo -e "${GREEN}Updating system packages...${NC}"
+sudo apt update
+sudo apt upgrade -y
+
+##################################
+# Install system dependencies
+##################################
+echo -e "${GREEN}Installing system dependencies...${NC}"
+sudo apt install -y \
+    python3 \
+    python3-pip \
+    php-cli \
+    postgresql \
+    postgresql-contrib \
+    rabbitmq-server \
+    libpq-dev \
+    python3-dev \
+    lsof \
+    net-tools \
+    curl \
+    unzip \
+    git
+
+##################################
+# Install Python dependencies
+##################################
+echo -e "${GREEN}Installing Python dependencies...${NC}"
+pip3 install --user --upgrade pip
+pip3 install --user \
+    flask \
+    pika \
+    psycopg2-binary
+
+echo -e "${GREEN}Setup complete!${NC}"
+echo "Python and PHP dependencies installed."
+
