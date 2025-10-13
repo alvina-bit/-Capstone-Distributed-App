@@ -1,9 +1,10 @@
 x<?php
-$page = 'home'; // Default page
+$page = "home"; // Default page
 $showNav = false; // Default navigation visibility
-if (isset($_GET['page'])) { // Check if a page is specified in the URL
-    $page = $_GET['page']; // Assign that page to $page
-    if ($page === 'rating' || $page === 'rsvp' || $page === 'about') {
+if (isset($_GET["page"])) {
+    // Check if a page is specified in the URL
+    $page = $_GET["page"]; // Assign that page to $page
+    if ($page === "rating" || $page === "rsvp" || $page === "about") {
         $showNav = true;
     }
 }
@@ -29,38 +30,36 @@ if (isset($_GET['page'])) { // Check if a page is specified in the URL
 <a href="index.php?page=login"><img src="images/profile-icon.png" alt="Profile" class="pfp" /></a>
 </div>
 </header>
-<?php include 'navbar.php'; ?>
+<?php include "navbar.php"; ?>
 <div class="main">
-<?php
-// Include the requested page based on the routing
+<?php // Include the requested page based on the routing
 switch ($page) {
-case 'about':
-include 'pages/about.php';
-break;
-case 'rating':
-include 'pages/.php';
-break;
-case 'rsvp':
-include 'pages/rsvp.php';
-break;
-case 'login':
-include 'pages/login.php';
-break;
-case 'registration':
-include 'pages/registration.php';
-break;
-case 'party-info':
-include 'pages/party-info.php';
-break;
-case 'forgotpass':
-include 'pages/forgotpass.php';
-break;
-case 'reset':
-include 'pages/resetpass.php';
-break;
-default:
-include 'pages/home.php';
-break;
-}
-?>
+    case "about":
+        include "pages/about.php";
+        break;
+    case "rating":
+        include "pages/.php";
+        break;
+    case "rsvp":
+        include "pages/rsvp.php";
+        break;
+    case "login":
+        include "pages/login.php";
+        break;
+    case "registration":
+        include "pages/registration.php";
+        break;
+    case "party-info":
+        include "pages/party-info.php";
+        break;
+    case "forgotpass":
+        include "pages/forgotpass.php";
+        break;
+    case "reset":
+        include "pages/resetpass.php";
+        break;
+    default:
+        include "pages/home.php";
+        break;
+} ?>
 </div>
