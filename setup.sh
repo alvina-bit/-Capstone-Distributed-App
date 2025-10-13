@@ -6,9 +6,9 @@
 set -e
 
 # Colors for output
-GREEN="\e[32m"
-RED="\e[31m"
-NC="\e[0m"
+GREEN = "\e[32m"
+RED = "\e[31m"
+NC = "\e[0m"
 
 echo -e "${GREEN}Starting setup for WTF?! project${NC}"
 
@@ -24,19 +24,19 @@ sudo apt upgrade -y
 ##################################
 echo -e "${GREEN}Installing system dependencies...${NC}"
 sudo apt install -y \
-    python3 \
-    python3-pip \
-    php-cli \
-    postgresql \
-    postgresql-contrib \
-    rabbitmq-server \
-    libpq-dev \
-    python3-dev \
-    lsof \
-    net-tools \
-    curl \
-    unzip \
-    git
+python3 \
+python3-pip \
+php-cli \
+postgresql \
+postgresql-contrib \
+rabbitmq-server \
+libpq-dev \
+python3-dev \
+lsof \
+net-tools \
+curl \
+unzip \
+git
 
 ##################################
 # Install Python dependencies
@@ -44,10 +44,9 @@ sudo apt install -y \
 echo -e "${GREEN}Installing Python dependencies...${NC}"
 pip3 install --user --upgrade pip
 pip3 install --user \
-    flask \
-    pika \
-    psycopg2-binary
+flask \
+pika \
+psycopg2-binary
 
 echo -e "${GREEN}Setup complete!${NC}"
 echo "Python and PHP dependencies installed."
-
