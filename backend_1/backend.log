@@ -1,8 +1,10 @@
 Traceback (most recent call last):
-  File "/home/jma88/IT490/Capstone-Group-05/backend_1/app.py", line 12, in <module>
-    db = psycopg2.connect(host='35.199.19.234', database='wtfdatabase1', user='jma88', password='Jayden64lol$%')
-  File "/home/jma88/.local/lib/python3.10/site-packages/psycopg2/__init__.py", line 122, in connect
-    conn = _connect(dsn, connection_factory=connection_factory, **kwasync)
-psycopg2.OperationalError: connection to server at "35.199.19.234", port 5432 failed: Connection timed out
-	Is the server running on that host and accepting TCP/IP connections?
-
+  File "/home/jma88/IT490/Capstone-Group-05/backend_1/app.py", line 8, in <module>
+    rabbit_conn = pika.BlockingConnection(pika.ConnectionParameters('localhost', '5672', '/', pika.PlainCredentials('jma88', 'admin')))
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3/dist-packages/pika/adapters/blocking_connection.py", line 360, in __init__
+    self._impl = self._create_connection(parameters, _impl_class)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3/dist-packages/pika/adapters/blocking_connection.py", line 451, in _create_connection
+    raise self._reap_last_connection_workflow_error(error)
+pika.exceptions.ProbableAuthenticationError: ConnectionClosedByBroker: (403) 'ACCESS_REFUSED - Login was refused using authentication mechanism PLAIN. For details see the broker logfile.'

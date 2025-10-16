@@ -1,23 +1,49 @@
-from flash import Flask
-import pika
+#!/usr/bin/env python3
+from flask import Flask, request, jsonify
+import pika, threading, os, psycopg2
+
+RABBIT_HOST = os.getenv("192.168.194.192")      
+RABBIT_USER = os.getenv("RABBIT_USER","hayk")
+RABBIT_PASS = os.getenv("RABBIT_PASS","it490")
 
 app = Flask(__name__)
 
-rabbitmq_host = "IP"
-queue_name = 'name'
+# RabbitMQ setup
+def mq_channel():
+    creds = pika.PlainCredentials(RABBIT_USER, RABBIT_PASS)
+    params = pika.ConnectionParameters(RABBIT_HOST, 5672, '/', creds)
+    conn = pika.BlockingConnection(params)
+    ch = conn.channel()
+    ch.queue_declare(queue='wtf_queue', durable=True)
+    ch.queue_declare(queue='wtf_results', durable=True)
+    return conn, ch
 
-@app.route('/')
-def hello_world();
-connection = pika.BlockingConnection(pika.ConnectionParameters(host=rabbitmq_host))
-channel = connection.channel()
-channel.queue_declare(queue=queue_name)
+@app.route("/health")
+def health(): return "OK", 200
 
-method_frame, header_frame, body = channel.basic_get(queue_name)
-message = body.decode() if body else "No messages"
+@app.route("/send", methods=["POST"])
+def send():
+    msg = request.json.get("message","")
+    conn, ch = mq_channel()
+    ch.basic_publish(exchange='', routing_key='wtf_queue', body=msg)
+    conn.close()
+    db_insert(msg)
+    return jsonify({"ok": True, "sent": msg})
 
-connection.close()
+def consumer():
+    while True:
+        try:
+            conn, ch = mq_channel()
+            for method, props, body in ch.consume('wtf_queue', inactivity_timeout=5, auto_ack=True):
+                if body:
+                    text = body.decode()
+                    result = text.upper()
+                    ch.basic_publish(exchange='', routing_key='wtf_results', body=result)
+            conn.close()
+        except Exception as e:
+            print("Consumer loop error:", e)
 
-return f"Hello World!!! <br> Latest Message: {message}"
+if __name__ == "__main__":
+    t = threading.Thread(target=consumer, daemon=True); t.start()
+    app.run(host="0.0.0.0", port=5000)
 
-if __name__ == '__main__':
-app.run(host='0.0.0.0', port=7012)

@@ -2,7 +2,7 @@
 import pika, sys, os
 
 def main():
-    connection = pika.BlockingConnection(pika.ConnectionParameters(host='localhost'))
+    connection = pika.BlockingConnection(pika.ConnectionParameters(host='34.130.27.222'))
     channel = connection.channel()
 
     channel.queue_declare(queue='hello')
