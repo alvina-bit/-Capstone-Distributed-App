@@ -128,7 +128,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
   <?php if (!empty($error)) echo "<div class='error-message'>$error</div>"; ?>
 
   <!-- ✅ Confirm your form looks exactly like this -->
-  <form method="post" action="">
+  <form method="post">
     <input name="first_name" placeholder="First Name" maxlength="80" required>
     <input name="last_name" placeholder="Last Name" maxlength="80" required>
     <input name="dob" type="date" required>
@@ -141,4 +141,5 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
 </section>
 </body>
 </html>
+
 

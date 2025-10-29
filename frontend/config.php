@@ -8,5 +8,7 @@ define('DB_IP',        trim($env['DB_IP']));
 define('FRONTEND_IP',  trim($env['FRONTEND_IP']));
 define('BACKEND1_IP',  trim($env['BACKEND1_IP']));
 define('BACKEND2_IP',  trim($env['BACKEND2_IP']));
-?>
 
+define('RABBIT_PORT', 5672);
+define('RABBIT_VHOST', '/');
+?>

@@ -5,13 +5,13 @@
   <title>Login Success - WTF</title>
   <link rel="stylesheet" href="style.css">
   <style>
-    body { background: linear-gradient(135deg, #1a1a1a, #2a002a); color: #fff; text-align: center; font-family: 'Segoe UI', Arial, sans-serif; }
+    body { background: linear-gradient(135deg, #1a1a1a, #2a002a); color: #fff; text-align: center; font-family>
     .hero { margin-top: 10%; }
     h1 { color: #ff66cc; font-size: 2.5em; margin-bottom: 0.2em; }
     p { font-size: 1.2em; color: #ccc; }
     .icon { font-size: 60px; margin-top: 20px; color: #ff66cc; animation: float 2s ease-in-out infinite; }
     @keyframes float { 0%,100%{transform:translateY(0);} 50%{transform:translateY(-10px);} }
-    .button { margin-top:30px; padding:12px 25px; background:#ff66cc; color:white; text-decoration:none; border-radius:6px; transition:0.3s; }
+    .button { margin-top:30px; padding:12px 25px; background:#ff66cc; color:white; text-decoration:none; borde>
     .button:hover { background:#ff3385; }
   </style>
 </head>
