@@ -6,7 +6,7 @@ const express = require("express");
 const app = express();
 const PORT = 5000
 
-const RABBIT_URL = "amqp://jma88:admin@34.130.75.145:5672";
+const RABBIT_URL = "amqp://hayk:it490@34.130.217.219:5672";
 
 async function connectRabbit() {
   try {

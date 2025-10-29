@@ -42,8 +42,8 @@ sudo apt install -y \
 # Install Python dependencies
 ##################################
 echo -e "${GREEN}Installing Python dependencies...${NC}"
-pip3 install --user --upgrade pip
-pip3 install --user \
+pip3 install  --upgrade pip
+pip3 install \
     flask \
     pika \
     psycopg2-binary
