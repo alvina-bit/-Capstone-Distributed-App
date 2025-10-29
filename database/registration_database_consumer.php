@@ -4,7 +4,7 @@ require_once __DIR__ . '/../vendor/autoload.php';
 use PhpAmqpLib\Connection\AMQPStreamConnection;
 use PhpAmqpLib\Message\AMQPMessage;
 
-// ====== DB (PostgreSQL) ======
+/* ---------- DB (PostgreSQL) ---------- */
 $dsn  = 'pgsql:host=127.0.0.1;port=5432;dbname=wtf_app';
 $user = 'wtf_user';
 $pass = 'wtf_pass';
@@ -19,7 +19,7 @@ try {
   die("PostgreSQL connection failed: " . $e->getMessage() . "\n");
 }
 
-// ====== RabbitMQ ======
+/* ---------- RabbitMQ ---------- */
 try {
   echo "Connecting to RabbitMQ at 34.130.27.222...\n";
   $connection = new AMQPStreamConnection('34.130.27.222', 5672, 'hayk', 'it490');
@@ -32,12 +32,12 @@ try {
 $queueIn  = 'Registration_backend_to_database';
 $queueOut = 'Registration_database_to_backend';
 
-// Declare queues (idempotent)
+/* Declare queues (idempotent) */
 $channel->queue_declare($queueIn,  false, true, false, false);
 $channel->queue_declare($queueOut, false, true, false, false);
 
 $callback = function ($msg) use ($pdo, $channel, $queueOut) {
-  echo "[x] Received message from backend: {$msg->body}\n";
+  echo "[x] Received: {$msg->body}\n";
   $d = json_decode($msg->body, true) ?: [];
 
   $required = ['first_name','last_name','dob','email','username','password'];
@@ -47,8 +47,8 @@ $callback = function ($msg) use ($pdo, $channel, $queueOut) {
   } else {
     try {
       $sql = "
-        INSERT INTO login_info (first_name, last_name, dob, email, username, password_hash)
-        VALUES (:first_name, :last_name, :dob::date, :email, :username, crypt(:password, gen_salt('bf', 12)))
+        INSERT INTO login_info (first_name, last_name, dob, email, username, password)
+        VALUES (:first_name, :last_name, :dob::date, :email, :username, :password)
         RETURNING id, email, username, created_at
       ";
       $stmt = $pdo->prepare($sql);
@@ -64,12 +64,11 @@ $callback = function ($msg) use ($pdo, $channel, $queueOut) {
       echo "[✓] Inserted user {$row['username']} ({$row['email']})\n";
       $resp = ['ok' => true, 'user' => $row];
     } catch (PDOException $e) {
-      // Handle common constraint errors from PostgreSQL
       $sqlState = $e->getCode();
-      if ($sqlState === '23505') { // unique_violation
+      if ($sqlState === '23505') { // unique_violation (email/username)
         $which = (str_contains($e->getMessage(), 'uq_login_info_email')) ? 'email' : 'username';
         $resp = ['ok' => false, 'error' => "Duplicate $which"];
-      } elseif ($sqlState === '23514') { // check_violation (e.g., under-13 DOB or bad hash check)
+      } elseif ($sqlState === '23514') { // check_violation (e.g., DOB < 13 yrs)
         $resp = ['ok' => false, 'error' => 'Check constraint failed (DOB must be 13+ years, etc.)'];
       } else {
         $resp = ['ok' => false, 'error' => 'DB error: ' . $e->getMessage()];
@@ -82,13 +81,12 @@ $callback = function ($msg) use ($pdo, $channel, $queueOut) {
   echo "[x] Sent response to backend queue\n";
 };
 
-// auto-ack (same as your original)
 $channel->basic_consume($queueIn, '', false, true, false, false, $callback);
 
-echo "[*] Waiting for DB requests on {$queueIn}. Press CTRL+C to exit\n";
+echo "[*] Waiting on {$queueIn}. CTRL+C to exit\n";
 while ($channel->is_consuming()) {
   try { $channel->wait(); }
-  catch (Exception $e) { echo "Error while consuming: " . $e->getMessage() . "\n"; }
+  catch (Exception $e) { echo "Consume error: " . $e->getMessage() . "\n"; }
 }
 
 $channel->close();
