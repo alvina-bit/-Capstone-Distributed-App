@@ -29,8 +29,8 @@ try {
   die("RabbitMQ connection failed: " . $e->getMessage() . "\n");
 }
 
-$queueIn  = 'Reset_backend_to_database';
-$queueOut = 'Reset_database_to_backend';
+$queueIn  = 'ResetPass_backend_to_database';
+$queueOut = 'ResetPass_database_to_backend';
 
 // Declare queues (idempotent)
 $channel->queue_declare($queueIn,  false, true, false, false);
