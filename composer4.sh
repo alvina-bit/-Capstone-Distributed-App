@@ -82,6 +82,45 @@ python3 -m pip show pika flask | awk \"BEGIN{FS=\":\"}/Name|Version/{print \$2}\
 "cwd":"/home/fm362/Capstone-Group-05/backend_2"}'
 #'{"cmd":["bash","-lc","[ -x ./run.sh ] && ./run.sh || python3 app.py"],"cwd":"/home/fm362/Capstone-Group-05/backend_2"}'
 
+status_summary() {
+  echo -e "\n[STATUS] Environment summary"
+	# 1) RabbitMQ status (SSH)
+	run_ssh_step "RabbitMQ status" "$RABBIT_USER" "$RABBIT_IP" \
+  "sudo -n bash -c 'if systemctl is-active --quiet rabbitmq-server; then echo -e \"\e[32mACTIVE\e[0m rabbitmq-server\"; systemctl --no-pager --full status rabbitmq-server | sed -n \"1,5p\"; else echo -e \"\e[31mINACTIVE\e[0m rabbitmq-server\"; fi'"
+
+# 2) PostgreSQL status (SSH)
+run_ssh_step "PostgreSQL status" "$DB_USER" "$DB_IP" \
+  "sudo -n bash -c 'if systemctl is-active --quiet postgresql; then echo -e \"\e[32mACTIVE\e[0m postgresql\"; systemctl --no-pager --full status postgresql | sed -n \"1,5p\"; else echo -e \"\e[31mINACTIVE\e[0m postgresql\"; fi'"
+
+  # 3) Frontend (PHP on 7012) status via Agent
+  run_step "Frontend (PHP on 7012) status" "$FRONTEND_IP" \
+    '{ "cmd": ["bash","-lc",
+      "if ss -tulpn | grep -q \":7012\"; then echo -e \"\e[32mPORT 7012 LISTENING\e[0m\"; else echo -e \"\e[31mPORT 7012 NOT LISTENING\e[0m\"; fi;
+       curl -fsS --max-time 2 http://127.0.0.1:7012 >/dev/null \
+         && echo -e \"HTTP probe: \e[32mUP\e[0m\" \
+         || echo -e \"HTTP probe: \e[31mDOWN\e[0m\""
+     ],
+     "cwd":"'/home/aa3375/IT490/reactapp/Capstone-Group-05/frontend'"}'
+
+  # 4) Backend_1: show Flask/Pika versions via Agent
+  run_step "Backend_1 (flask/pika)" "$BACKEND1_IP" \
+    '{ "cmd": ["bash","-lc",
+      "python3 - <<\\\"PY\\\nimport importlib.metadata as m\nfor pkg in (\"flask\",\"pika\"):\n  try:\n    print(f\"{pkg}==\"+m.version(pkg))\n  except Exception:\n    print(f\"{pkg} NOT INSTALLED\")\nPY\n\""
+     ],
+     "cwd":"'/home/jma88/IT490/Capstone-Group-05/backend_1'"}'
+
+  # 5) Backend_2: show Flask/Pika versions via Agent
+  run_step "Backend_2 (flask/pika)" "$BACKEND2_IP" \
+    '{ "cmd": ["bash","-lc",
+      "python3 - <<\\\"PY\\\nimport importlib.metadata as m\nfor pkg in (\"flask\",\"pika\"):\n  try:\n    print(f\"{pkg}==\"+m.version(pkg))\n  except Exception:\n    print(f\"{pkg} NOT INSTALLED\")\nPY\n\""
+     ],
+     "cwd":"'/home/fm362/Capstone-Group-05/backend_2'"}'
+
+  echo -e "[STATUS] Done"
+}
+
+status_summary
+
 echo
 echo "Health checks (Agents):"
 for TAG in "RabbitMQ $RABBIT_IP" "DB $DB_IP" "Frontend $FRONTEND_IP" "Backend1 $BACKEND1_IP" "Backend2 $BACKEND2_IP"; do
