@@ -1,0 +1,44 @@
+CREATE TABLE login_info (
+  id            BIGSERIAL PRIMARY KEY,
+  first_name    TEXT        NOT NULL CHECK (length(first_name) <= 80),
+  last_name     TEXT        NOT NULL CHECK (length(last_name) <= 80),
+  dob           DATE        NOT NULL CHECK (dob <= current_date - INTERVAL '13 years'),
+  email         CITEXT      NOT NULL,
+  username      CITEXT      NOT NULL,
+  password_hash TEXT        NOT NULL CHECK (password_hash ~ '^\$2[aby]\$'),
+  created_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
+  CONSTRAINT uq_login_info_email    UNIQUE (email),
+  CONSTRAINT uq_login_info_username UNIQUE (username)
+);
+
+sa2787@databaseit490:~/Capstone-Group-05/database$ sudo -i -u postgres
+postgres@databaseit490:~$ psql
+psql (15.14 (Debian 15.14-0+deb12u1))
+Type "help" for help.
+
+postgres=# \c wtf_app
+You are now connected to database "wtf_app" as user "postgres".
+wtf_app=# \d login_info
+                                        Table "public.login_info"
+    Column     |           Type           | Collation | Nullable |                Default                 
+---------------+--------------------------+-----------+----------+----------------------------------------
+ id            | bigint                   |           | not null | nextval('login_info_id_seq'::regclass)
+ first_name    | text                     |           | not null | 
+ last_name     | text                     |           | not null | 
+ dob           | date                     |           | not null | 
+ email         | citext                   |           | not null | 
+ username      | citext                   |           | not null | 
+ password_hash | text                     |           | not null | 
+ created_at    | timestamp with time zone |           | not null | now()
+ updated_at    | timestamp with time zone |           | not null | now()
+Indexes:
+    "login_info_pkey" PRIMARY KEY, btree (id)
+    "uq_login_info_email" UNIQUE CONSTRAINT, btree (email)
+    "uq_login_info_username" UNIQUE CONSTRAINT, btree (username)
+Check constraints:
+    "login_info_dob_check" CHECK (dob <= (CURRENT_DATE - '13 years'::interval))
+    "login_info_first_name_check" CHECK (length(first_name) <= 80)
+    "login_info_last_name_check" CHECK (length(last_name) <= 80)
+Triggers:
+    trg_login_info_updated_at BEFORE UPDATE ON login_info FOR EACH ROW EXECUTE FUNCTION set_updated_at()
