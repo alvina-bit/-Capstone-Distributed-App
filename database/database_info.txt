@@ -7,3 +7,10 @@ CREATE ROLE wtf_user WITH LOGIN PASSWORD 'wtf_pass';
 CREATE DATABASE wtf_app OWNER wtf_user;
 CREATE TABLE IF NOT EXISTS messages (id SERIAL PRIMARY KEY, content TEXT, created_at TIMESTAMP DEFAULT NOW());
 
+                                                                List of databases
+  Name   |  Owner   | Encoding | Collate |  Ctype  | ICU Locale | Locale Provider |    Access privileges    |  Size   | Tablespace | Description 
+---------+----------+----------+---------+---------+------------+-----------------+-------------------------+---------+------------+-------------
+ wtf_app | wtf_user | UTF8     | C.UTF-8 | C.UTF-8 |            | libc            | =Tc/wtf_user           +| 7813 kB | pg_default | 
+         |          |          |         |         |            |                 | wtf_user=CTc/wtf_user  +|         |            | 
+         |          |          |         |         |            |                 | wtf_app_user=c/wtf_user |         |            | 
+(1 row)
