@@ -7,7 +7,7 @@ use PhpAmqpLib\Message\AMQPMessage;
 
 function publish_to_rabbitmq($queue, $payload_json) {
     try {
-        // ✅ Use your configured RabbitMQ constants
+        //r configured RabbitMQ constants
         $connection = new AMQPStreamConnection(
             RABBIT_IP,
             RABBIT_PORT,
@@ -17,10 +17,10 @@ function publish_to_rabbitmq($queue, $payload_json) {
         );
         $channel = $connection->channel();
 
-        // ✅ Ensure queue exists
+        //equeue exists
         $channel->queue_declare($queue, false, true, false, false);
 
-        // ✅ Publish with proper content type for JSON
+        //  Publish with proper content type for JSON
         $msg = new AMQPMessage($payload_json, [
             'content_type' => 'application/json',
             'delivery_mode' => 2  // persistent messages
@@ -28,7 +28,7 @@ function publish_to_rabbitmq($queue, $payload_json) {
 
         $channel->basic_publish($msg, '', $queue);
 
-        // ✅ Clean close
+        //n close
         $channel->close();
         $connection->close();
 
