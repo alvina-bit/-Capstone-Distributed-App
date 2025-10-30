@@ -79,7 +79,7 @@ def process_database_message(ch, method, properties, body):
     data = json.loads(body)
     print(f"[Database → Backend] Received DB response: {data}")
 
-    #  Checing if the DB sent a success message with user info
+    #  Checking if the DB sent a success message with user info
     if data.get('ok') and 'user' in data:
         user_info = data['user']
         verified_email = user_info.get('email')
