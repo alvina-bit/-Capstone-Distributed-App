@@ -1,10 +1,13 @@
 <?php
+
+// Database Login Consumer
+
 require_once __DIR__ . '/../vendor/autoload.php';
 
 use PhpAmqpLib\Connection\AMQPStreamConnection;
 use PhpAmqpLib\Message\AMQPMessage;
 
-// ====== DB (PostgreSQL) ======
+// DB (PostgreSQL)
 $dsn  = 'pgsql:host=127.0.0.1;port=5432;dbname=wtf_app';
 $user = 'wtf_user';
 $pass = 'wtf_pass';
@@ -19,7 +22,7 @@ try {
   die("PostgreSQL connection failed: " . $e->getMessage() . "\n");
 }
 
-// ====== RabbitMQ ======
+// RabbitMQ
 try {
   echo "Connecting to RabbitMQ at 34.130.27.222...\n";
   $connection = new AMQPStreamConnection('34.130.27.222', 5672, 'hayk', 'it490');
@@ -32,7 +35,7 @@ try {
 $queueIn  = 'Login_backend_to_database';
 $queueOut = 'Login_database_to_backend';
 
-// Declare queues (idempotent)
+// Queues
 $channel->queue_declare($queueIn,  false, true, false, false);
 $channel->queue_declare($queueOut, false, true, false, false);
 
@@ -47,7 +50,6 @@ $callback = function ($msg) use ($pdo, $channel, $queueOut) {
     $resp = ['ok' => false, 'error' => 'Missing login or password'];
   } else {
     try {
-      // bcrypt removed: compare plaintext to password_hash column
       $sql = "
         SELECT id, first_name, last_name, email, username
         FROM login_info
