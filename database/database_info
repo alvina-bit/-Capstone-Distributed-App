@@ -1,8 +1,0 @@
-Database: wtf_app
-Owner User: wtf_user
-Password: wtf_pass
-
-SQL:
-CREATE ROLE wtf_user WITH LOGIN PASSWORD 'wtf_pass';
-CREATE DATABASE wtf_app OWNER wtf_user;
-CREATE TABLE IF NOT EXISTS messages (id SERIAL PRIMARY KEY, content TEXT, created_at TIMESTAMP DEFAULT NOW());
