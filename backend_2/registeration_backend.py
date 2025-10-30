@@ -8,25 +8,25 @@ from email.mime.text import MIMEText
 from urllib.parse import urlencode
 import requests
 
-# -------------------------------------------------------------
-# RabbitMQ Connection Parameters
-# -------------------------------------------------------------
-RABBITMQ_HOST = '34.130.27.222'   # 🔹 Replace with your RabbitMQ VM IP
-RABBITMQ_PORT = 5672
-USERNAME = 'hayk'                 # 🔹 Replace with your RabbitMQ username
-PASSWORD = 'it490'          # 🔹 Replace with your RabbitMQ password
 
-# -------------------------------------------------------------
-# Connect to RabbitMQ
-# -------------------------------------------------------------
+# RabbitMQ Connection
+
+RABBITMQ_HOST = '34.130.27.222'
+RABBITMQ_PORT = 5672
+USERNAME = 'hayk'
+PASSWORD = 'it490'
+
+
+# Connecting to RabbitMQ
+
 credentials = pika.PlainCredentials(USERNAME, PASSWORD)
 parameters = pika.ConnectionParameters(host=RABBITMQ_HOST, port=RABBITMQ_PORT, credentials=credentials)
 connection = pika.BlockingConnection(parameters)
 channel = connection.channel()
 
-# -------------------------------------------------------------
-# Declare Queues
-# -------------------------------------------------------------
+
+# Declaring Queues
+
 channel.queue_declare(queue='Registration_frontend_to_backend', durable=True)
 channel.queue_declare(queue='Registration_backend_to_database', durable=True)
 channel.queue_declare(queue='Registration_database_to_backend', durable=True)
@@ -34,25 +34,25 @@ channel.queue_declare(queue='Registration_backend_to_frontend', durable=True)
 
 print("[✔] Connected to RabbitMQ and declared all registration queues.")
 
-# -------------------------------------------------------------
+
 # Flask App Setup
-# -------------------------------------------------------------
+
 app = Flask(__name__)
 
+
 # Temporary in-memory storage for pending verification
-# Structure: { email: (username, password, token) }
 pending_registrations = {}
 
-# -------------------------------------------------------------
+
 # Email Configuration (used for verification emails)
-# -------------------------------------------------------------
-EMAIL_USER = "fadizahger23@gmail.com"        # 🔹 Replace with your Gmail
-EMAIL_PASS = "szjr rdgt ebaj rhze"       # 🔹 Replace with your Gmail App Password
+
+EMAIL_USER = "wtfit490@gmail.com"
+EMAIL_PASS = "ltpn cysp ovuy skna"
 SMTP_SERVER = "smtp.gmail.com"
 SMTP_PORT = 465
-# -------------------------------------------------------------
+
 # Helper Functions
-# -------------------------------------------------------------
+
 def get_public_ip():
     """Fetch public IP for verification link."""
     try:
@@ -98,7 +98,7 @@ def send_verification_email(email, verification_url):
         msg["Reply-To"] = EMAIL_USER
         msg["Return-Path"] = EMAIL_USER
 
-         # 🟩 Added: more descriptive connection log
+
         print(f"[DEBUG] Connecting to Gmail SMTP as {EMAIL_USER}...")
 
         with smtplib.SMTP_SSL('smtp.gmail.com', 465, timeout=10) as server:
@@ -112,9 +112,9 @@ def send_verification_email(email, verification_url):
         print(f"[!] Failed to send verification email to {email}: {e}")
         return False
 
-# -------------------------------------------------------------
-# Process Messages from Frontend → Backend
-# -------------------------------------------------------------
+
+# Processing Messages from Frontend → Backend
+
 def process_frontend_message(ch, method, properties, body):
     """Handles new registration messages from frontend."""
     data = json.loads(body)
@@ -128,7 +128,7 @@ def process_frontend_message(ch, method, properties, body):
     dob = data.get('dob')
 
     if email and username and password and first_name and last_name and dob:
-        # Generate verification link and token
+        # Generating verification link and token
         verification_url, token = generate_verification_link(email)
         if not verification_url:
             print(f"[!] Skipping email for {email}, no verification URL created.")
@@ -145,9 +145,9 @@ def process_frontend_message(ch, method, properties, body):
     else:
         print("[!] Invalid registration format received from frontend.")
 
-# -------------------------------------------------------------
-# Process Messages from Database → Backend
-# -------------------------------------------------------------
+
+# Processing Messages from Database → Backend
+
 def process_database_message(ch, method, properties, body):
     """Handles responses from the database and forwards them to frontend."""
     data = json.loads(body)
@@ -157,7 +157,7 @@ def process_database_message(ch, method, properties, body):
     if "user" in data and isinstance(data["user"], dict):
         email = data["user"].get("email")
 
-    # Determine overall status
+    # Determining overall status
     status = "success" if data.get("ok") else "failed"
 
     response = {
@@ -174,15 +174,15 @@ def process_database_message(ch, method, properties, body):
 
     print(f"[Backend → Frontend] Sent database response: {response}")
 
-# -------------------------------------------------------------
+
 # Email Verification Endpoint (Frontend calls this after clicking email link)
-# -------------------------------------------------------------
+
 @app.route('/verify_email', methods=['GET'])
 def verify_email():
     """Endpoint triggered when user clicks the email verification link."""
     email = request.args.get('email')
     token = request.args.get('token')
-  
+
     print(f"[DEBUG] Verifying email={email}, token={token}")
     print(f"[DEBUG] Pending registrations: {pending_registrations}")
 
@@ -232,18 +232,18 @@ def verify_email():
         print(f"[!] No registration found for {email}.")
         return jsonify({"error": "Email not found."}), 404
 
-# -------------------------------------------------------------
-# Start Consuming Queues
-# -------------------------------------------------------------
+
+# Starting Consuming Queues
+
 def start_consuming():
     channel.basic_consume(queue='Registration_frontend_to_backend', on_message_callback=process_frontend_message, auto_ack=True)
     channel.basic_consume(queue='Registration_database_to_backend', on_message_callback=process_database_message, auto_ack=True)
     print("[🟢] Registration backend is listening for messages...")
     channel.start_consuming()
 
-# -------------------------------------------------------------
-# Launch both RabbitMQ consumer + Flask
-# -------------------------------------------------------------
+
+# Launching both RabbitMQ consumer + Flask
+
 if __name__ == "__main__":
     consumer_thread = threading.Thread(target=start_consuming, daemon=True)
     consumer_thread.start()
