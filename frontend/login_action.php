@@ -8,69 +8,33 @@ error_reporting(E_ALL);
 /*
 Flow:
 1. User submits login form -> here (POST)
-2. We hash their password using SHA-256
-3. We send their creds to RabbitMQ queue Login_frontend_to_backend
-4. We poll rmq_web_consumer.php a few times to read Login_backend_to_frontend
-5. If backend says "success": create session + send to dashboard.php
-6. If backend says "failed": show error on login.php
-7. If backend is just slow: tell user to try again
+2. Credentials are sent to backend through RabbitMQ
+3. Browser is redirected to rmq_web_consumer.php
+4. rmq_web_consumer.php checks backend response
+5. If "success" -> sets session and redirects to dashboard.php
 */
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    // Get form data
-    $formData = $_POST;
+    // Collect form data
+    $formData = [
+        'username' => $_POST['username'] ?? '',
+        'email'    => $_POST['email'] ?? '',
+        'password' => $_POST['password'] ?? ''
+    ];
 
-    // ✅ Step 1: Hash password before sending to backend
-    if (!empty($formData['password'])) {
-        $formData['password'] = hash('sha256', $formData['password']);
-    }
-
-    // ✅ Step 2: Send login request to RabbitMQ
+    // ✅ Send login request to RabbitMQ
     send_to_queue("Login_frontend_to_backend", [
         "type"    => "login",
         "payload" => $formData
     ]);
 
-    // ✅ Step 3: Poll backend for response
-    $data = null;
-    for ($i = 0; $i < 5; $i++) { // ~1 second total
-        $reply = @file_get_contents('http://' . $_SERVER['HTTP_HOST'] . '/rmq_web_consumer.php?queue=Login_backend_to_frontend');
-        $json  = json_decode($reply, true);
-
-        if (is_array($json) && isset($json['status'])) {
-            $data = $json;
-            break;
-        }
-
-        // wait 200ms before next check
-        usleep(200000);
-    }
-
-    // ✅ Step 4: Handle backend response
-    if (is_array($data) && isset($data['status'])) {
-        if ($data['status'] === 'success') {
-            $_SESSION['user_email'] = $data['email']    ?? $formData['username'];
-            $_SESSION['username']   = $data['username'] ?? $formData['username'];
-
-            header("Location: dashboard.php");
-            exit();
-        }
-
-        if ($data['status'] === 'failed') {
-            $_SESSION['login_error'] = "Invalid username or password.";
-            header("Location: login.php");
-            exit();
-        }
-    }
-
-    // ✅ Step 5: Timeout — backend didn't respond in time
-    $_SESSION['login_error'] = "Login request sent — please try again in a few seconds.";
-    header("Location: login.php");
-    exit();
-
+    // ✅ Immediately go to consumer that handles backend response
+    header("Location: rmq_web_consumer.php?queue=Login_backend_to_frontend");
+    exit;
 } else {
+    // If someone tries to access directly
     header("Location: login.php");
-    exit();
+    exit;
 }
 ?>
 

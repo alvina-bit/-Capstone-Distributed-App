@@ -7,13 +7,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         'email' => $_POST['email'] ?? ''
     ];
 
-    // Send to the correct RabbitMQ queue
+    //  RabbitMQ queue
     send_to_queue('ResetPass_frontend_to_backend', [
         'type' => 'reset',
         'payload' => $formData
     ]);
 
-    // Redirect immediately to confirmation page
+    // Redirect 
     header("Location: forget_password_confirm.php");
     exit;
 }
@@ -30,7 +30,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 <section class="hero">
   <h1>Forgot Your Password?</h1>
 
-  <!-- ✅ Form posts to this same page -->
+  <!--  Form posts to this same page -->
   <form method="post">
     <input name="email" type="email" placeholder="Enter your email" required>
     <button type="submit">Send Reset Link</button>

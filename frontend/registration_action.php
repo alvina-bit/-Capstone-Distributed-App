@@ -16,7 +16,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         'payload' => $formData
     ];
 
- // ✅ Hash password using SHA-256 before sending
+ //  Hash password using SHA-256 before sending
     if (!empty($formData['password'])) {
         $formData['password'] = hash('sha256', $formData['password']);
     }
