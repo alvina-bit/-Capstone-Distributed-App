@@ -43,6 +43,7 @@ git
 ##################################
 echo -e "${GREEN}Installing Python dependencies...${NC}"
 <<<<<<< HEAD
+<<<<<<< HEAD
 pip3 install --user --upgrade pip
 pip3 install --user \
 flask \
@@ -50,6 +51,9 @@ pika \
 psycopg2-binary
 =======
 pip3 install --upgrade pip
+=======
+pip3 install  --upgrade pip
+>>>>>>> 3fabd3fb39462897df7bc740470c95408104fbdc
 pip3 install \
     flask \
     pika \

@@ -8,7 +8,11 @@ alias deactivate 'test $?_OLD_VIRTUAL_PATH != 0 && setenv PATH "$_OLD_VIRTUAL_PA
 # Unset irrelevant variables.
 deactivate nondestructive
 
+<<<<<<< HEAD
 setenv VIRTUAL_ENV /home/jma88/IT490/Capstone-Group-05/venv
+=======
+setenv VIRTUAL_ENV /home/fm362/Capstone-Group-05/venv
+>>>>>>> 3fabd3fb39462897df7bc740470c95408104fbdc
 
 set _OLD_VIRTUAL_PATH="$PATH"
 setenv PATH "$VIRTUAL_ENV/"bin":$PATH"

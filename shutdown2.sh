@@ -154,11 +154,7 @@ Usage:
 If no flags are given, you'll be prompted with --pick.
 EOF
 }
-<<<<<<< HEAD
 
-=======
-#
->>>>>>> 40cdc9142cdba6342685f6c4f18d8e9bf90328a1
 do_selected () {
   for item in "$@"; do
     case "$item" in
@@ -227,4 +223,3 @@ else
 fi
 
 echo -e "\n${GREEN}Done.${NO_COLOR}"
-
