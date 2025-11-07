@@ -26,7 +26,6 @@ channel = connection.channel()
 
 
 # Declaring Queues
-
 channel.queue_declare(queue='Registration_frontend_to_backend', durable=True)
 channel.queue_declare(queue='Registration_backend_to_database', durable=True)
 channel.queue_declare(queue='Registration_database_to_backend', durable=True)
