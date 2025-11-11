@@ -24,8 +24,8 @@ try {
 
 // RabbitMQ
 try {
-  echo "Connecting to RabbitMQ at 34.130.27.222...\n";
-  $connection = new AMQPStreamConnection('34.130.27.222', 5672, 'hayk', 'it490');
+  echo "Connecting to RabbitMQ at 34.130.251.52...\n";
+  $connection = new AMQPStreamConnection('34.130.251.52', 5672, 'hayk', 'it490');
   $channel = $connection->channel();
   echo "Connected to RabbitMQ\n";
 } catch (Exception $e) {
@@ -54,7 +54,7 @@ $callback = function ($msg) use ($pdo, $channel, $queueOut) {
         SELECT id, first_name, last_name, email, username
         FROM login_info
         WHERE (email = :login OR username = :login)
-          AND password_hash = :password
+          AND password = :password
         LIMIT 1
       ";
       $stmt = $pdo->prepare($sql);

@@ -24,8 +24,8 @@ try {
 
 // RabbitMQ
 try {
-  echo "Connecting to RabbitMQ at 34.130.27.222...\n";
-  $connection = new AMQPStreamConnection('34.130.27.222', 5672, 'hayk', 'it490');
+  echo "Connecting to RabbitMQ at 34.130.251.52...\n";
+  $connection = new AMQPStreamConnection('34.130.251.52', 5672, 'hayk', 'it490');
   $channel = $connection->channel();
   echo "Connected to RabbitMQ\n";
 } catch (Exception $e) {
@@ -54,9 +54,9 @@ $callback = function ($msg) use ($pdo, $channel, $queueOut) {
       if ($currentPassword !== null) {
         $sql = "
           UPDATE login_info
-          SET password_hash = :new_password
+          SET password = :new_password
           WHERE (email = :login OR username = :login)
-            AND password_hash = :current_password
+            AND password = :current_password
           RETURNING id, email, username, updated_at
         ";
         $params = [
@@ -67,7 +67,7 @@ $callback = function ($msg) use ($pdo, $channel, $queueOut) {
       } else {
         $sql = "
           UPDATE login_info
-          SET password_hash = :new_password
+          SET password = :new_password
           WHERE (email = :login OR username = :login)
           RETURNING id, email, username, updated_at
         ";

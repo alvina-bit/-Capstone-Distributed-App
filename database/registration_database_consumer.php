@@ -24,8 +24,8 @@ try {
 
 // RabbitMQ
 try {
-  echo "Connecting to RabbitMQ at 34.130.27.222...\n";
-  $connection = new AMQPStreamConnection('34.130.27.222', 5672, 'hayk', 'it490');
+  echo "Connecting to RabbitMQ at 34.130.251.52...\n";
+  $connection = new AMQPStreamConnection('34.130.251.52', 5672, 'hayk', 'it490');
   $channel = $connection->channel();
   echo "Connected to RabbitMQ\n";
 } catch (Exception $e) {
@@ -50,7 +50,7 @@ $callback = function ($msg) use ($pdo, $channel, $queueOut) {
   } else {
     try {
       $sql = "
-        INSERT INTO login_info (first_name, last_name, dob, email, username, password_hash)
+        INSERT INTO login_info (first_name, last_name, dob, email, username, password)
         VALUES (:first_name, :last_name, :dob::date, :email, :username, :password)
         RETURNING id, email, username, created_at
       ";
