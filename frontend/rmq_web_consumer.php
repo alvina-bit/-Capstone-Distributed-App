@@ -30,23 +30,23 @@ try {
     $data = json_decode($msg->body, true);
     $ch->basic_ack($msg->getDeliveryTag());
 
-    //  If login success → set session + redirect immediately
+    // If login success → set session + redirect immediately
     if ($queue === 'Login_backend_to_frontend' && isset($data['status']) && $data['status'] === 'success') {
-      $_SESSION['user_email'] = $data['email'] ?? '';
-      $_SESSION['username']   = $data['user']['username'] ?? '';
-      $_SESSION['first_name'] = $data['user']['first_name'] ?? '';
-      $_SESSION['last_name']  = $data['user']['last_name'] ?? '';
+      $_SESSION['user_email']   = $data['email'] ?? '';
+      $_SESSION['username']     = $data['user']['username'] ?? '';
+      $_SESSION['first_name']   = $data['user']['first_name'] ?? '';
+      $_SESSION['last_name']    = $data['user']['last_name'] ?? '';
       $_SESSION['login_success'] = true;
 
       $ch->close();
       $conn->close();
 
-      //  Redirect to dashboard.php
+      // Redirect to dashboard.php
       header("Location: dashboard.php");
       exit;
     }
 
-    //  Login failed — go back to login page silently
+    // Login failed — go back to login page silently
     if ($queue === 'Login_backend_to_frontend' && isset($data['status']) && $data['status'] === 'failed') {
       $_SESSION['login_error'] = "Invalid email or password.";
       $ch->close();

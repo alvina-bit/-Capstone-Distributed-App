@@ -1,3 +1,13 @@
+<?php 
+session_start();
+
+# 🚨 PREVENT INFINITE LOOP: If already logged in, go to dashboard
+if (isset($_SESSION["username"])) {
+    header("Location: landing.php");
+    exit();
+}
+?>
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -61,23 +71,11 @@
   <p>Log in to access your nightlife dashboard.</p>
 
   <?php
-    session_start();
     if (isset($_SESSION['login_error'])) {
       echo "<div class='error'>" . htmlspecialchars($_SESSION['login_error']) . "</div>";
       unset($_SESSION['login_error']);
     }
   ?>
 
-  <form method="post" action="login_action.php">
-    <input type="text" name="username" placeholder="Email or Username" required>
-    <input type="password" name="password" placeholder="Password" required>
-    <button type="submit">Log In</button>
-  </form>
-
-  <p style="margin-top:1rem;">
-    <a href="forget_password.php" style="color:#ff66cc;">Forgot Password?</a>
-  </p>
-</div>
-</body>
-</html>
+  <
 

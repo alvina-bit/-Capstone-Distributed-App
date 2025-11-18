@@ -1,0 +1,17 @@
+[0;1;32m●[0m cron.service - Regular background program processing daemon
+     Loaded: loaded (]8;;file://frontend/lib/systemd/system/cron.service/lib/systemd/system/cron.service]8;;; [0;1;32menabled[0m; preset: [0;1;32menabled[0m)
+     Active: [0;1;32mactive (running)[0m since Sat 2025-11-15 03:47:48 UTC; 3min 57s ago
+       Docs: ]8;;man:cron(8)man:cron(8)]8;;
+   Main PID: 395 (cron)
+      Tasks: 1[0;38;5;245m (limit: 4681)[0m
+     Memory: 1.6M
+        CPU: 25ms
+     CGroup: /system.slice/cron.service
+             └─[0;38;5;245m395 /usr/sbin/cron -f[0m
+
+Nov 15 03:47:48 frontend systemd[1]: Started cron.service - Regular background program processing daemon.
+Nov 15 03:47:48 frontend cron[395]: (CRON) INFO (pidfile fd = 3)
+Nov 15 03:47:48 frontend cron[395]: (CRON) INFO (Running @reboot jobs)
+Nov 15 03:47:48 frontend CRON[399]: pam_unix(cron:session): session opened for user aa3375(uid=1000) by (uid=0)
+Nov 15 03:47:48 frontend CRON[409]: (aa3375) CMD (pkill -f rmq_listener.php; php /home/aa3375/IT490/reactapp/Capstone-Group-05/frontend/rmq_listener.php >> /home/aa3375/frontend_consumer.log 2>&1 &)
+Nov 15 03:47:48 frontend CRON[399]: pam_unix(cron:session): session closed for user aa3375
