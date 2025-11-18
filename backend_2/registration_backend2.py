@@ -4,7 +4,7 @@ import json
 # ------------------------------------------------------------
 # RabbitMQ Connection Setup
 # ------------------------------------------------------------
-RABBITMQ_HOST = '34.130.27.222'
+RABBITMQ_HOST = '34.130.251.52'
 RABBITMQ_PORT = 5672
 USERNAME = 'hayk'
 PASSWORD = 'it490'
