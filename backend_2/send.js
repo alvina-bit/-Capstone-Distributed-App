@@ -1,5 +1,7 @@
-const amqp = require("amqplib");
-const RABBIT_URL = "amqp://jma88:admin@34.130.75.145:5672";
+const amqp  = require("amqplib");
+
+const RABBIT_URL = "amqp://Hayk:it490@192.168.194.192:5672";
+
 const requestQueue = "frontend_to_backend";
 const responseQueue = "backend_to_frontend";
 async function sendMessage() {

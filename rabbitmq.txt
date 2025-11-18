@@ -1,0 +1,7 @@
+Hello World
+
+This is Hayk's RabbitMQ test document
+
+Today is Wednesday October 29, 2025
+
+

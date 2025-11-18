@@ -1,10 +1,13 @@
 <?php
+
+// Database Registration Consumer
+
 require_once __DIR__ . '/../vendor/autoload.php';
 
 use PhpAmqpLib\Connection\AMQPStreamConnection;
 use PhpAmqpLib\Message\AMQPMessage;
 
-// ====== DB (PostgreSQL) ======
+// Database (PostgreSQL)
 $dsn  = 'pgsql:host=127.0.0.1;port=5432;dbname=wtf_app';
 $user = 'wtf_user';
 $pass = 'wtf_pass';
@@ -19,10 +22,10 @@ try {
   die("PostgreSQL connection failed: " . $e->getMessage() . "\n");
 }
 
-// ====== RabbitMQ ======
+// RabbitMQ
 try {
-  echo "Connecting to RabbitMQ at 34.130.27.222...\n";
-  $connection = new AMQPStreamConnection('34.130.27.222', 5672, 'hayk', 'it490');
+  echo "Connecting to RabbitMQ at 34.130.251.52...\n";
+  $connection = new AMQPStreamConnection('34.130.251.52', 5672, 'hayk', 'it490');
   $channel = $connection->channel();
   echo "Connected to RabbitMQ\n";
 } catch (Exception $e) {
@@ -32,7 +35,7 @@ try {
 $queueIn  = 'Registration_backend_to_database';
 $queueOut = 'Registration_database_to_backend';
 
-// Declare queues (idempotent)
+// Queues
 $channel->queue_declare($queueIn,  false, true, false, false);
 $channel->queue_declare($queueOut, false, true, false, false);
 
@@ -46,9 +49,8 @@ $callback = function ($msg) use ($pdo, $channel, $queueOut) {
     $resp = ['ok' => false, 'error' => 'Missing fields: ' . implode(', ', $missing)];
   } else {
     try {
-      // bcrypt removed: insert plaintext into password_hash column
       $sql = "
-        INSERT INTO login_info (first_name, last_name, dob, email, username, password_hash)
+        INSERT INTO login_info (first_name, last_name, dob, email, username, password)
         VALUES (:first_name, :last_name, :dob::date, :email, :username, :password)
         RETURNING id, email, username, created_at
       ";
