@@ -1,4 +1,4 @@
-#!/usr/bin/env bash.
+#!/usr/bin/env bash
 set -u -o pipefail
 
 # Load env
@@ -6,18 +6,32 @@ if [ -f ips.env ]; then
   # shellcheck disable=SC1091
   source ips.env
 else
-  echo "Missing ips.env with VM IPs"; exit 1
+  echo "Missing ips.env with VM IPs"
+  exit 1
 fi
 
 AGENT_PORT="${AGENT_PORT:-8000}"
 
-# SSH Settings
-SSH_KEY_OPT="${SSH_KEY:+-i "$SSH_KEY"}"
-SSH_OPTS=(-o BatchMode=yes -o StrictHostKeyChecking=accept-new -o ConnectTimeout=6 -o ServerAliveInterval=5 -o ServerAliveCountMax=1)
+# SSH / Agent settings
+SSH_KEY_OPT=""
+if [ -n "${SSH_KEY:-}" ]; then
+  SSH_KEY_OPT="-i ${SSH_KEY}"
+fi
+
+SSH_OPTS=(
+  -o BatchMode=yes
+  -o StrictHostKeyChecking=accept-new
+  -o ConnectTimeout=6
+  -o ServerAliveInterval=5
+  -o ServerAliveCountMax=1
+)
+
 SSH_USER="${SSH_USER:-$USER}"
 RABBIT_USER="${RABBIT_USER:-$SSH_USER}"
 DB_USER="${DB_USER:-$SSH_USER}"
+FRONTEND_USER="${FRONTEND_USER:-$SSH_USER}"
 
+# Helper functions
 call_agent () {
   local IP="$1"; shift
   local JSON="$1"
@@ -26,7 +40,6 @@ call_agent () {
        "http://${IP}:${AGENT_PORT}/start" -d "${JSON}"
 }
 
-# Run a step (Agent) but DO NOT exit on failure; print status and continue
 run_step () {
   local LABEL="$1"; shift
   local IP="$1"; shift
@@ -56,94 +69,204 @@ run_ssh_step () {
   fi
 }
 
-echo "[START] Orchestration begins"
+# Service status via SSH (RabbitMQ, PostgreSQL, Apache, LB, etc.)
+service_status_ssh () {
+  local LABEL="$1"; shift
+  local USER="$1"; shift
+  local IP="$1"; shift
+  local SERVICE="$1"
 
-# 1/5 RabbitMQ via SSH
-run_ssh_step "Start RABBITMQ (systemd)" "$RABBIT_USER" "$RABBIT_IP" "systemctl start rabbitmq-server && systemctl --no-pager --full status rabbitmq-server | sed -n '1,5p'"
+  if [ -z "$IP" ]; then
+    printf "  %-24s: SKIPPED (no IP assigned)\n" "$LABEL"
+    return
+  fi
 
-# 2/5 Database via SSH
-run_ssh_step "Start DATABASE (PostgreSQL)" "$DB_USER" "$DB_IP" "systemctl start postgresql && systemctl --no-pager --full status postgresql | sed -n '1,5p'"
-
-# 3/5 Frontend
-run_ssh_step "Start FRONTEND (PHP on 7012)" "$FRONTEND_USER" "$FRONTEND_IP" "systemctl start apache2 && systemctl status apache2 | sed -n '1,5p'" 
-
-# 4/5 Backend 1
-run_step "Start BACKEND_1" "$BACKEND1_IP" \
-'{"cmd":["bash","-lc","echo -e \"\e[36m[BACKEND_1]\e[0m\"; \
-python3 -m pip show pika flask | awk \"BEGIN{FS=\":\"}/Name|Version/{print \$2}\""], \
-"cwd":"/home/jma88/IT490/Capstone-Group-05/backend_1"}'
-# '{"cmd":["bash","-lc","[ -x ./run.sh ] && ./run.sh || python3 send.py"],"cwd":"/home/jma88/IT490/Capstone-Group-05/backend_1"}'
-
-# 5/5 Backend 2
-run_step "Start BACKEND_2" "$BACKEND2_IP" \
-'{"cmd":["bash","-lc","echo -e \"\e[36m[BACKEND_2]\e[0m\"; \
-python3 -m pip show pika flask | awk \"BEGIN{FS=\":\"}/Name|Version/{print \$2}\""], \
-"cwd":"/home/fm362/Capstone-Group-05/backend_2"}'
-#'{"cmd":["bash","-lc","[ -x ./run.sh ] && ./run.sh || python3 app.py"],"cwd":"/home/fm362/Capstone-Group-05/backend_2"}'
-
-status_summary() {
-  echo -e "\n[STATUS] Environment summary"
-        # 1) RabbitMQ status (SSH)
-        run_ssh_step "RabbitMQ status" "$RABBIT_USER" "$RABBIT_IP" \
-  "sudo -n bash -c 'if systemctl is-active --quiet rabbitmq-server; then echo -e \"\e[32mACTIVE\e[0m rabbitmq-server\"; systemctl --no-pager --full status rabbitmq-server | sed -n \"1,5p\"; else echo -e \"\e[31mINACTIVE\e[0m rabbitmq-server\"; fi'"
-
-# 2) PostgreSQL status (SSH)
-run_ssh_step "PostgreSQL status" "$DB_USER" "$DB_IP" \
-  "sudo -n bash -c 'if systemctl is-active --quiet postgresql; then echo -e \"\e[32mACTIVE\e[0m postgresql\"; systemctl --no-pager --full status postgresql | sed -n \"1,5p\"; else echo -e \"\e[31mINACTIVE\e[0m postgresql\"; fi'"
-
-  # 3) Frontend (PHP on 7012) status via Agent
-  # run_step "Frontend (PHP on 7012) status" "$FRONTEND_IP" \
-    '{ "cmd": ["bash","-lc",
-      "if ss -tulpn | grep -q \":7012\"; then echo -e \"\e[32mPORT 7012 LISTENING\e[0m\"; else echo -e \"\e[31mPORT 7012 NOT LISTENING\e[0m\"; fi;
-       curl -fsS --max-time 2 http://127.0.0.1:7012 >/dev/null \
-         && echo -e \"HTTP probe: \e[32mUP\e[0m\" \
-         || echo -e \"HTTP probe: \e[31mDOWN\e[0m\""
-     ],
-     "cwd":"'/home/aa3375/IT490/reactapp/Capstone-Group-05/frontend'"}'
-
-  # 4) Backend_1: show Flask/Pika versions via Agent
-  run_step "Backend_1 (flask/pika)" "$BACKEND1_IP" \
-    '{ "cmd": ["bash","-lc",
-      "python3 - <<\\\"PY\\\nimport importlib.metadata as m\nfor pkg in (\"flask\",\"pika\"):\n  try:\n    print(f\"{pkg}==\"+m.version(pkg))\n  except Exception:\n    print(f\"{pkg} NOT INSTALLED\")\nPY\n\""
-     ],
-     "cwd":"'/home/jma88/IT490/Capstone-Group-05/backend_1'"}'
-
-  # 5) Backend_2: show Flask/Pika versions via Agent
-  run_step "Backend_2 (flask/pika)" "$BACKEND2_IP" \
-    '{ "cmd": ["bash","-lc",
-      "python3 - <<\\\"PY\\\nimport importlib.metadata as m\nfor pkg in (\"flask\",\"pika\"):\n  try:\n    print(f\"{pkg}==\"+m.version(pkg))\n  except Exception:\n    print(f\"{pkg} NOT INSTALLED\")\nPY\n\""
-     ],
-     "cwd":"'/home/fm362/Capstone-Group-05/backend_2'"}'
-
-  echo -e "[STATUS] Done"
+  printf "  %-24s (%s): " "$LABEL" "$IP"
+  if ssh "${SSH_OPTS[@]}" $SSH_KEY_OPT "${USER}@${IP}" "sudo -n systemctl is-active --quiet ${SERVICE}"; then
+    echo -e "\e[32mACTIVE\e[0m"
+  else
+    echo -e "\e[31mINACTIVE\e[0m"
+  fi
 }
 
-status_summary
+# Backend status via Agent (print Flask version)
+backend_flask_status () {
+  local LABEL="$1"; shift
+  local IP="$1"; shift
+  local CWD="$1"
 
-echo
-echo "Health checks (Agents):"
-for TAG in "RabbitMQ $RABBIT_IP" "DB $DB_IP" "Frontend $FRONTEND_IP" "Backend1 $BACKEND1_IP" "Backend2 $BACKEND2_IP"; do
-  NAME=$(echo "$TAG" | awk '{print $1}')
-  IP=$(echo "$TAG"   | awk '{print $2}')
-  printf "  %-9s: " "$NAME"
-  if curl -s -m 5 "http://${IP}:${AGENT_PORT}/status" >/dev/null; then
-    echo "reachable"
+  if [ -z "$IP" ]; then
+    printf "  %-24s: SKIPPED (no IP assigned)\n" "$LABEL"
+    return
+  fi
+
+  printf "  %-24s (%s): " "$LABEL" "$IP"
+
+  # JSON payload to show Flask version using pip
+  local JSON='{"cmd":["bash","-lc","python3 -m pip show flask 2>/dev/null | awk '\''/Version/{print $2}'\'' || echo '\''Flask NOT INSTALLED'\''"],"cwd":"'"$CWD"'"}'
+
+  if OUTPUT="$(call_agent "$IP" "$JSON" 2>&1)"; then
+    echo -e "\e[32mOK\e[0m"
+    echo "      Flask: ${OUTPUT}"
   else
-    echo "unreachable"
+    echo -e "\e[31mFAIL\e[0m"
+    echo "      -> ${OUTPUT}"
+  fi
+}
+
+# Node list for checks
+ALL_NODES=(
+  "Rabbit1:${RABBIT1_IP:-${RABBIT_IP:-}}"
+  "Rabbit2:${RABBIT2_IP:-}"
+  "Rabbit3:${RABBIT3_IP:-}"
+  "DB1:${DB_IP:-}"
+  "DB2:${DB2_IP:-}"
+  "DB3:${DB3_IP:-}"
+  "Frontend1:${FRONTEND_IP:-}"
+  "Frontend2:${FRONTEND2_IP:-}"
+  "Backend1_1:${BACKEND1_IP:-}"
+  "Backend1_2:${BACKEND1_2_IP:-}"
+  "Backend2_1:${BACKEND2_IP:-}"
+  "Backend2_2:${BACKEND2_2_IP:-}"
+)
+
+echo "[START] Orchestration begins"
+echo "[CHECK] Probing agents to see if any node is already UP..."
+
+ANY_UP=0
+
+for ENTRY in "${ALL_NODES[@]}"; do
+  NAME="${ENTRY%%:*}"
+  IP="${ENTRY##*:}"
+
+  [ -z "$IP" ] && continue
+
+  printf "  %-12s (%s): " "$NAME" "$IP"
+  if curl -s -m 5 "http://${IP}:${AGENT_PORT}/status" >/dev/null 2>&1; then
+    echo "UP"
+    ANY_UP=1
+  else
+    echo "DOWN"
   fi
 done
 
-echo
-echo "Service checks:"
-printf "  RabbitMQ service: "
-ssh "${SSH_OPTS[@]}" $SSH_KEY_OPT "${RABBIT_USER}@${RABBIT_IP}" "sudo -n systemctl is-active rabbitmq-server" 2>/dev/null || echo "unknown"
-printf "  PostgreSQL service: "
-ssh "${SSH_OPTS[@]}" $SSH_KEY_OPT "${DB_USER}@${DB_IP}" "sudo -n systemctl is-active postgresql" 2>/dev/null || echo "unknown"
+if [ "$ANY_UP" -eq 1 ]; then
+  echo
+  echo "[INFO] At least one node is already UP."
+  echo "       Per policy, NO services will be (re)started because the cluster is not fully down."
+  echo
+  echo "[STATUS] Service-level summary (existing state)"
+  echo "----------------------------------------------"
+
+  # RabbitMQ nodes
+  echo "- RabbitMQ nodes:"
+  service_status_ssh "RabbitMQ-1" "$RABBIT_USER" "${RABBIT1_IP:-${RABBIT_IP:-}}" "rabbitmq-server"
+  service_status_ssh "RabbitMQ-2" "$RABBIT_USER" "${RABBIT2_IP:-}" "rabbitmq-server"
+  service_status_ssh "RabbitMQ-3" "$RABBIT_USER" "${RABBIT3_IP:-}" "rabbitmq-server"
+
+  # DB nodes
+  echo "- PostgreSQL nodes:"
+  service_status_ssh "DB-1" "$DB_USER" "${DB_IP:-}" "postgresql"
+  service_status_ssh "DB-2" "$DB_USER" "${DB2_IP:-}" "postgresql"
+  service_status_ssh "DB-3" "$DB_USER" "${DB3_IP:-}" "postgresql"
+
+  # Frontend nodes
+  echo "- Frontend (Apache) nodes:"
+  service_status_ssh "Frontend-1" "$FRONTEND_USER" "${FRONTEND_IP:-}" "apache2"
+  service_status_ssh "Frontend-2" "$FRONTEND_USER" "${FRONTEND2_IP:-}" "apache2"
+
+  # Backend nodes
+  echo "- Backend nodes (Flask version via Agent):"
+  backend_flask_status "Backend1 primary"   "${BACKEND1_IP:-}"    "/home/jma88/IT490/Capstone-Group-05/backend_1" "backend1script_CLUSTER.py"
+  backend_flask_status "Backend1 secondary" "${BACKEND1_2_IP:-}"  "/home/aa3375/IT490" "app.py"
+  backend_flask_status "Backend2 primary"   "${BACKEND2_IP:-}"    "/home/fm362/Capstone-Group-05/backend_2"      "backend2_supervisor.py"
+  backend_flask_status "Backend2 secondary" "${BACKEND2_2_IP:-}"  "/home/fm362/Capstone-Group-05/backend_2"      "backend2_supervisor.py"
+
+  echo
+  echo "[DONE] Orchestration finished (no changes made)."
+  exit 0
+fi
 
 echo
-echo "App checks:"
-printf "  Frontend (7012): "
-curl -s -m 5 "http://${FRONTEND_IP}:7012/" || echo "unreachable"
+echo "[INFO] All nodes appear DOWN via agent checks."
+echo "       Proceeding to start ALL services on ALL nodes..."
+echo
+
+# 1) RabbitMQ cluster (all Rabbit nodes)
+for RABBIT_NODE_IP in "${RABBIT1_IP:-${RABBIT_IP:-}}" "${RABBIT2_IP:-}" "${RABBIT3_IP:-}"; do
+  if [ -n "$RABBIT_NODE_IP" ]; then
+    run_ssh_step "Start RabbitMQ on ${RABBIT_NODE_IP}" "$RABBIT_USER" "$RABBIT_NODE_IP" \
+      "systemctl start rabbitmq-server && systemctl --no-pager --full status rabbitmq-server | sed -n '1,5p'"
+  fi
+done
+
+# 2) Database cluster (all DB nodes)
+for DB_NODE_IP in "${DB_IP:-}" "${DB2_IP:-}" "${DB3_IP:-}"; do
+  if [ -n "$DB_NODE_IP" ]; then
+    run_ssh_step "Start PostgreSQL on ${DB_NODE_IP}" "$DB_USER" "$DB_NODE_IP" \
+      "systemctl start postgresql && systemctl --no-pager --full status postgresql | sed -n '1,5p'"
+  fi
+done
+
+# 3) Frontend nodes (all PHP/Apache)
+for FE_IP in "${FRONTEND_IP:-}" "${FRONTEND2_IP:-}"; do
+  if [ -n "$FE_IP" ]; then
+    run_ssh_step "Start FRONTEND (Apache) on ${FE_IP}" "$FRONTEND_USER" "$FE_IP" \
+      "systemctl start apache2 && systemctl --no-pager --full status apache2 | sed -n '1,5p'"
+  fi
+done
+
+# 4) Backend 1 nodes
+if [ -n "${BACKEND1_IP:-}" ]; then
+  run_ssh_step "Start BACKEND_1 primary" "$BACKEND1_USER" "$BACKEND1_IP" \
+    'bash -lc "cd /home/jma88/IT490/Capstone-Group-05/backend_1 && ([ -x ./run.sh ] && ./run.sh || python3 backend1script_CLUSTER.py)"'
+fi
+
+if [ -n "${BACKEND1_2_IP:-}" ]; then
+  run_ssh_step "Start BACKEND_1 secondary" "$BACKEND1_USER" "$BACKEND1_2_IP" \
+    'bash -lc "cd /home/jma88/IT490/Capstone-Group-05/backend_1 && ([ -x ./run.sh ] && ./run.sh || python3 backend1script_CLUSTER.py)"'
+fi
+
+
+# 5) Backend 2 nodes
+if [ -n "${BACKEND2_IP:-}" ]; then
+  run_ssh_step "Start BACKEND_2 primary" "$BACKEND2_USER" "$BACKEND2_IP" \
+    'bash -lc "cd /home/fm362/Capstone-Group-05/backend_2 && ([ -x ./run.sh ] && ./run.sh || python3 app.py)"'
+fi
+
+if [ -n "${BACKEND2_2_IP:-}" ]; then
+  run_ssh_step "Start BACKEND_2 secondary" "$BACKEND2_USER" "$BACKEND2_2_IP" \
+    'bash -lc "cd /home/fm362/Capstone-Group-05/backend_2 && ([ -x ./run.sh ] && ./run.sh || python3 app.py)"'
+fi
+
+# Final Service Status Summary
+echo
+echo "[STATUS] Service-level summary (post-start)"
+echo "-------------------------------------------"
+
+# RabbitMQ nodes
+echo "- RabbitMQ nodes:"
+service_status_ssh "RabbitMQ-1" "$RABBIT_USER" "${RABBIT1_IP:-${RABBIT_IP:-}}" "rabbitmq-server"
+service_status_ssh "RabbitMQ-2" "$RABBIT_USER" "${RABBIT2_IP:-}" "rabbitmq-server"
+service_status_ssh "RabbitMQ-3" "$RABBIT_USER" "${RABBIT3_IP:-}" "rabbitmq-server"
+
+# DB nodes
+echo "- PostgreSQL nodes:"
+service_status_ssh "DB-1" "$DB_USER" "${DB_IP:-}" "postgresql"
+service_status_ssh "DB-2" "$DB_USER" "${DB2_IP:-}" "postgresql"
+service_status_ssh "DB-3" "$DB_USER" "${DB3_IP:-}" "postgresql"
+
+# Frontend nodes
+echo "- Frontend (Apache) nodes:"
+service_status_ssh "Frontend-1" "$FRONTEND_USER" "${FRONTEND_IP:-}" "apache2"
+service_status_ssh "Frontend-2" "$FRONTEND_USER" "${FRONTEND2_IP:-}" "apache2"
+
+# Backend nodes (Flask versions)
+echo "- Backend nodes (Flask version via Agent):"
+backend_flask_status "Backend1 primary" "${BACKEND1_IP:-}" "/home/jma88/IT490/Capstone-Group-05/backend_1"
+backend_flask_status "Backend1 secondary" "${BACKEND1_2_IP:-}" "/home/jma88/IT490/Capstone-Group-05/backend_1"
+backend_flask_status "Backend2 primary" "${BACKEND2_IP:-}" "/home/fm362/Capstone-Group-05/backend_2"
+backend_flask_status "Backend2 secondary" "${BACKEND2_2_IP:-}" "/home/fm362/Capstone-Group-05/backend_2"
 
 echo
-echo "[DONE] Orchestration finished (with per-step status above)"
+echo "[DONE] Orchestration finished."
