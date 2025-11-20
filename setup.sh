@@ -44,6 +44,7 @@ git
 echo -e "${GREEN}Installing Python dependencies...${NC}"
 <<<<<<< HEAD
 <<<<<<< HEAD
+<<<<<<< HEAD
 pip3 install --user --upgrade pip
 pip3 install --user \
 flask \
@@ -54,11 +55,13 @@ pip3 install --upgrade pip
 =======
 pip3 install  --upgrade pip
 >>>>>>> 3fabd3fb39462897df7bc740470c95408104fbdc
+=======
+pip3 install --upgrade pip
+>>>>>>> 927f0d6a7b1452a26ffb69055d7c182aa48cb99f
 pip3 install \
     flask \
     pika \
     psycopg2-binary
->>>>>>> 60e9d52 (frontend new)
 
 echo -e "${GREEN}Setup complete!${NC}"
 echo "Python and PHP dependencies installed."

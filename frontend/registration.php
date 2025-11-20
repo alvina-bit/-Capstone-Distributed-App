@@ -53,26 +53,27 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
     }
 
     // --- 8. Hash password ---
-    if (!$error) {
-        $password_hash = password_hash($password, PASSWORD_BCRYPT);
-        if (!preg_match('/^\$2[aby]\$/', $password_hash)) {
-            $error = "Password hash generation failed.";
-        }
-    }
+//    if (!$error) {
+  //      $password_hash = password_hash($password, PASSWORD_BCRYPT);
+    //    if (!preg_match('/^\$2[aby]\$/', $password_hash)) {
+      //      $error = "Password hash generation failed.";
+       // }
+   // }
 
     // --- 9. Send to RabbitMQ ---
     if (!$error) {
-        include 'rpc_send.php'; // ✅ this calls your send_to_queue() helper
+        include 'rpc_send.php'; 
         $formData = [
             "first_name" => $first_name,
             "last_name" => $last_name,
             "dob" => $dob,
             "email" => $email,
             "username" => $username,
-            "password_hash" => $password_hash
+            "password" => $password
+
+     //       "password_hash" => $password_hash
         ];
 
-        // ✅ Confirm this line exists (this is the call you wanted)
         send_to_queue("Registration_frontend_to_backend", $formData);
 
         header("Location: registration_confirm.php");
@@ -127,7 +128,6 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
 
   <?php if (!empty($error)) echo "<div class='error-message'>$error</div>"; ?>
 
-  <!-- ✅ Confirm your form looks exactly like this -->
   <form method="post">
     <input name="first_name" placeholder="First Name" maxlength="80" required>
     <input name="last_name" placeholder="Last Name" maxlength="80" required>

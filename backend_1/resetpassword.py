@@ -1,9 +1,7 @@
-# ==============================================================
-# Reset Password Backend (WTF Project)
-# Handles password reset requests from the frontend and routes
-# them to the database via RabbitMQ. Also sends reset emails.
-# ==============================================================
 
+# Reset Password Backend
+
+import os
 import pika
 import json
 import smtplib
@@ -11,25 +9,30 @@ from flask import Flask, request, jsonify
 from email.mime.text import MIMEText
 import requests
 
-# --------------------------------------------------------------
+# Node Establishment
+
+NODE_ROLE = os.getenv("NODE_ROLE", "PRIMARY").upper()
+CONSUMER_PRIORITY = 10 if NODE_ROLE == "PRIMARY" else 5
+print(f"[NODE] Role={NODE_ROLE}, consumer priority={CONSUMER_PRIORITY}")
+
 # RabbitMQ Configuration
-# --------------------------------------------------------------
-RABBITMQ_HOST = '34.130.27.222'   # Update if your host IP changes
+
+RABBITMQ_HOST = '34.130.143.24'
 RABBITMQ_PORT = 5672
 USERNAME = 'hayk'
 PASSWORD = 'it490'
 
-# --------------------------------------------------------------
+
 # Email Configuration (used for reset emails)
-# --------------------------------------------------------------
+
 SMTP_SERVER = 'smtp.gmail.com'
 SMTP_PORT = 587
-EMAIL_USER = "fadizahger23@gmail.com"       # Use your project Gmail
-EMAIL_PASS = "zsvi areo nwpb rvpy"           # Use your Gmail App Password
+EMAIL_USER = "fadimeleika23@gmail.com"
+EMAIL_PASS = "zldh igum eglf bfnt"
 
-# --------------------------------------------------------------
+
 # Establish RabbitMQ connection
-# --------------------------------------------------------------
+
 credentials = pika.PlainCredentials(USERNAME, PASSWORD)
 parameters = pika.ConnectionParameters(
     host=RABBITMQ_HOST,
@@ -39,17 +42,15 @@ parameters = pika.ConnectionParameters(
 connection = pika.BlockingConnection(parameters)
 channel = connection.channel()
 
-# Declare the required queues
+# Declaring the required queues
 channel.queue_declare(queue='ResetPass_frontend_to_backend', durable=True)
 channel.queue_declare(queue='ResetPass_backend_to_database', durable=True)
-channel.queue_declare(queue='ResetPass_database_to_backend', durable=True)
-channel.queue_declare(queue='ResetPass_backend_to_frontend', durable=True)
 
 app = Flask(__name__)
 
-# --------------------------------------------------------------
+
 # Utility Functions
-# --------------------------------------------------------------
+
 
 def get_public_ip():
     """Retrieve the current public IP for dynamic link generation."""
@@ -90,13 +91,12 @@ def send_password_reset_email(email, reset_link):
 
 def check_email_exists(email):
     """Simulate a database lookup to confirm email existence."""
-    # In a real app, this would query your database.
     return True
 
 
-# --------------------------------------------------------------
+
 # Message Handlers
-# --------------------------------------------------------------
+
 
 def process_frontend_request(ch, method, properties, body):
     """Handle incoming password reset requests from the frontend."""
@@ -105,8 +105,8 @@ def process_frontend_request(ch, method, properties, body):
         print(f"[Frontend → Backend] Received reset request: {data}")
 
         payload = data.get('payload', {})
-        payload = {k.lower(): v for k, v in payload.items()}  # Normalize case
-        email = payload.get('email') 
+        payload = {k.lower(): v for k, v in payload.items()}
+        email = payload.get('email')
 
         if not email:
             print("[!] Missing email in request")
@@ -121,39 +121,11 @@ def process_frontend_request(ch, method, properties, body):
             reset_link = f"http://{public_ip}:5001/reset_password?email={email}"
             send_password_reset_email(email, reset_link)
 
-        # Notify frontend that reset email was sent
-            response = {'status': 'success', 'message': f'Reset link sent to {email}'}
-            channel.basic_publish(
-                exchange='',
-                routing_key='ResetPass_backend_to_frontend',
-                body=json.dumps(response),
-                properties=pika.BasicProperties(delivery_mode=2)
-            )
-            print(f"[✔] Sent confirmation to frontend for {email}")
-        else:
-            print(f"[❌] Email {email} not found in system.")
-            response = {'status': 'failed', 'message': 'Email not found'}
-            channel.basic_publish(
-                exchange='',
-                routing_key='ResetPass_backend_to_frontend',
-                body=json.dumps(response),
-                properties=pika.BasicProperties(delivery_mode=2)
-            )
-
     except Exception as e:
          print(f"[⚠] Error processing reset request: {e}")
 
-
-def process_db_confirmation(ch, method, properties, body):
-    """Handle database confirmations (password updated, etc)."""
-    data = json.loads(body)
-    email = data.get('email')
-    print(f"[DB → Backend] Password reset confirmed for {email}")
-
-
-# --------------------------------------------------------------
 # Flask Endpoint (used when clicking reset link)
-# --------------------------------------------------------------
+
 @app.route('/reset_password', methods=['GET', 'POST'])
 def reset_password():
     """Endpoint for handling password reset (GET = form, POST = submit)."""
@@ -163,7 +135,7 @@ def reset_password():
         if not email:
             return "<h3>❌ Invalid or missing email in reset link.</h3>", 400
 
-        # Show a simple password reset form
+
         return f"""
         <html>
             <head><title>Reset Password</title></head>
@@ -179,7 +151,7 @@ def reset_password():
         """
 
     elif request.method == 'POST':
-        # When the user submits the form or a frontend POSTs JSON
+
         email = request.form.get('email') or (request.json.get('email') if request.is_json else None)
         new_password = request.form.get('new_password') or (request.json.get('new_password') if request.is_json else None)
 
@@ -205,18 +177,13 @@ def reset_password():
             return "<h3>❌ Missing email or new password.</h3>", 400
 
 
-# --------------------------------------------------------------
+
 # Start Consuming Messages
-# --------------------------------------------------------------
+
 channel.basic_consume(
     queue='ResetPass_frontend_to_backend',
     on_message_callback=process_frontend_request,
-    auto_ack=True
-)
-channel.basic_consume(
-    queue='ResetPass_database_to_backend',
-    on_message_callback=process_db_confirmation,
-    auto_ack=True
+    auto_ack=True, arguments={'x-priority': CONSUMER_PRIORITY}
 )
 
 def start_rabbitmq():
@@ -227,9 +194,9 @@ def start_rabbitmq():
 if __name__ == "__main__":
     import threading
 
-    # Start the RabbitMQ consumer thread
+    # Starting the RabbitMQ consumer thread
     threading.Thread(target=start_rabbitmq, daemon=True).start()
 
-    # Start the Flask app (accessible externally)
+    # Starting the Flask app (accessible externally)
     print("[🌐] Starting Flask web server on port 5001...")
     app.run(host="0.0.0.0", port=5001, debug=True)

@@ -16,7 +16,7 @@ def get_user_from_db(username):
         conn.close()
         return result
     except Exception as e:
-        print("[BE2] Database error:", e)
+        print("[BE1] Database error:", e)
         return None
 
 # ---------- RabbitMQ Connection ----------
@@ -46,14 +46,14 @@ channel = connect_rmq()
 channel.queue_declare(queue='login_queue')
 channel.queue_declare(queue='response_queue')
 
-print("[BE2] Authentication service is running...")
+print("[BE1] Authentication service is running...")
 
 # ---------- Handle Login Requests ----------
 def on_login_request(ch, method, properties, body):
     data = json.loads(body)
     username = data.get('username')
     password = data.get('password')
-    print(f"[BE2] Received login request for user: {username}")
+    print(f"[BE1] Received login request for user: {username}")
 
     user_data = get_user_from_db(username)
 
@@ -67,7 +67,7 @@ def on_login_request(ch, method, properties, body):
         result = {"status": "fail", "message": "User not found"}
 
     channel.basic_publish(exchange='', routing_key='response_queue', body=json.dumps(result))
-    print(f"[BE2] Sent response: {result}")
+    print(f"[BE1] Sent response: {result}")
 
 # Start consuming login messages
 channel.basic_consume(queue='login_queue', on_message_callback=on_login_request, auto_ack=True)
@@ -75,4 +75,4 @@ channel.basic_consume(queue='login_queue', on_message_callback=on_login_request,
 try:
     channel.start_consuming()
 except KeyboardInterrupt:
-    print("Shutting down BE2...")
+    print("Shutting down BE1...")

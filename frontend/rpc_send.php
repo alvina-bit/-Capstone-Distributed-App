@@ -16,9 +16,9 @@ function send_to_queue($queue, $data) {
     $success = publish_to_rabbitmq($queue, $payload);
 
     if (!$success) {
-        error_log("❌ Failed to publish message to queue: $queue");
+        error_log(" Failed to publish message to queue: $queue");
     } else {
-        error_log("✅ Message sent to queue: $queue");
+        error_log(" Message sent to queue: $queue");
     }
 }
 ?>

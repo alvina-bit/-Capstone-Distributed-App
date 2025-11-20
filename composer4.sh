@@ -1,4 +1,4 @@
-#!/usr/bin/env bash.
+#!/usr/bin/bash
 set -u -o pipefail
 
 # Load env
@@ -65,8 +65,7 @@ run_ssh_step "Start RABBITMQ (systemd)" "$RABBIT_USER" "$RABBIT_IP" "systemctl s
 run_ssh_step "Start DATABASE (PostgreSQL)" "$DB_USER" "$DB_IP" "systemctl start postgresql && systemctl --no-pager --full status postgresql | sed -n '1,5p'"
 
 # 3/5 Frontend
-run_step "Start FRONTEND (PHP on 7012)" "$FRONTEND_IP" \
-'{"cmd":["bash","-lc","./run.sh"],"cwd":"/home/aa3375/IT490/reactapp/Capstone-Group-05/frontend"}'
+run_ssh_step "Start FRONTEND (PHP on 7012)" "$FRONTEND_USER" "$FRONTEND_IP" "systemctl start apache2 && systemctl status apache2 | sed -n '1,5p'" 
 
 # 4/5 Backend 1
 run_step "Start BACKEND_1" "$BACKEND1_IP" \
@@ -93,7 +92,7 @@ run_ssh_step "PostgreSQL status" "$DB_USER" "$DB_IP" \
   "sudo -n bash -c 'if systemctl is-active --quiet postgresql; then echo -e \"\e[32mACTIVE\e[0m postgresql\"; systemctl --no-pager --full status postgresql | sed -n \"1,5p\"; else echo -e \"\e[31mINACTIVE\e[0m postgresql\"; fi'"
 
   # 3) Frontend (PHP on 7012) status via Agent
-  run_step "Frontend (PHP on 7012) status" "$FRONTEND_IP" \
+  # run_step "Frontend (PHP on 7012) status" "$FRONTEND_IP" \
     '{ "cmd": ["bash","-lc",
       "if ss -tulpn | grep -q \":7012\"; then echo -e \"\e[32mPORT 7012 LISTENING\e[0m\"; else echo -e \"\e[31mPORT 7012 NOT LISTENING\e[0m\"; fi;
        curl -fsS --max-time 2 http://127.0.0.1:7012 >/dev/null \
