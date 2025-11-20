@@ -1,13 +1,13 @@
 <?php
 
-// Database Registration Consumer
+// Database Reset Password Consumer
 
 require_once __DIR__ . '/../vendor/autoload.php';
 
 use PhpAmqpLib\Connection\AMQPStreamConnection;
 use PhpAmqpLib\Message\AMQPMessage;
 
-// Database (PostgreSQL)
+// Database PostgreSQL
 $dsn  = 'pgsql:host=127.0.0.1;port=5432;dbname=wtf_app';
 $user = 'wtf_user';
 $pass = 'wtf_pass';
@@ -24,16 +24,16 @@ try {
 
 // RabbitMQ
 try {
-  echo "Connecting to RabbitMQ at 34.130.143.24...\n";
-  $connection = new AMQPStreamConnection('34.130.143.24', 5672, 'hayk', 'it490');
+  echo "Connecting to RabbitMQ at 34.130.251.52...\n";
+  $connection = new AMQPStreamConnection('34.130.251.52', 5672, 'hayk', 'it490');
   $channel = $connection->channel();
   echo "Connected to RabbitMQ\n";
 } catch (Exception $e) {
   die("RabbitMQ connection failed: " . $e->getMessage() . "\n");
 }
 
-$queueIn  = 'Registration_backend_to_database';
-$queueOut = 'Registration_database_to_backend';
+$queueIn  = 'ResetPass_backend_to_database';
+$queueOut = 'ResetPass_database_to_backend';
 
 // Queues
 $channel->queue_declare($queueIn,  false, true, false, false);
@@ -43,39 +43,52 @@ $callback = function ($msg) use ($pdo, $channel, $queueOut) {
   echo "[x] Received message from backend: {$msg->body}\n";
   $d = json_decode($msg->body, true) ?: [];
 
-  $required = ['first_name','last_name','dob','email','username','password'];
-  $missing = array_values(array_diff($required, array_keys(array_filter($d, fn($v) => $v !== null && $v !== ''))));
-  if ($missing) {
-    $resp = ['ok' => false, 'error' => 'Missing fields: ' . implode(', ', $missing)];
+  $login            = $d['login'] ?? $d['email'] ?? $d['username'] ?? null;
+  $newPassword      = $d['new_password'] ?? $d['password'] ?? null;
+  $currentPassword  = $d['current_password'] ?? null;
+
+  if (!$login || $newPassword === null || $newPassword === '') {
+    $resp = ['ok' => false, 'error' => 'Missing login or new_password'];
   } else {
     try {
-      $sql = "
-        INSERT INTO login_info (first_name, last_name, dob, email, username, password)
-        VALUES (:first_name, :last_name, :dob::date, :email, :username, :password)
-        RETURNING id, email, username, created_at
-      ";
-      $stmt = $pdo->prepare($sql);
-      $stmt->execute([
-        ':first_name' => $d['first_name'],
-        ':last_name'  => $d['last_name'],
-        ':dob'        => $d['dob'],
-        ':email'      => $d['email'],
-        ':username'   => $d['username'],
-        ':password'   => $d['password'],
-      ]);
-      $row = $stmt->fetch();
-      echo "[✓] Inserted user {$row['username']} ({$row['email']})\n";
-      $resp = ['ok' => true, 'user' => $row];
-    } catch (PDOException $e) {
-      $sqlState = $e->getCode();
-      if ($sqlState === '23505') {
-        $which = (str_contains($e->getMessage(), 'uq_login_info_email')) ? 'email' : 'username';
-        $resp = ['ok' => false, 'error' => "Duplicate $which"];
-      } elseif ($sqlState === '23514') {
-        $resp = ['ok' => false, 'error' => 'Check constraint failed (DOB must be 13+ years, etc.)'];
+      if ($currentPassword !== null) {
+        $sql = "
+          UPDATE login_info
+          SET password = :new_password
+          WHERE (email = :login OR username = :login)
+            AND password = :current_password
+          RETURNING id, email, username, updated_at
+        ";
+        $params = [
+          ':new_password'     => $newPassword,
+          ':login'            => $login,
+          ':current_password' => $currentPassword,
+        ];
       } else {
-        $resp = ['ok' => false, 'error' => 'DB error: ' . $e->getMessage()];
+        $sql = "
+          UPDATE login_info
+          SET password = :new_password
+          WHERE (email = :login OR username = :login)
+          RETURNING id, email, username, updated_at
+        ";
+        $params = [
+          ':new_password' => $newPassword,
+          ':login'        => $login,
+        ];
       }
+
+      $stmt = $pdo->prepare($sql);
+      $stmt->execute($params);
+      $row = $stmt->fetch();
+
+      if ($row) {
+        echo "[✓] Password updated for {$row['username']}\n";
+        $resp = ['ok' => true, 'user' => $row];
+      } else {
+        $resp = ['ok' => false, 'error' => 'Update failed (invalid user or current password)'];
+      }
+    } catch (PDOException $e) {
+      $resp = ['ok' => false, 'error' => 'DB error: ' . $e->getMessage()];
     }
   }
 
