@@ -71,8 +71,6 @@ $callback = function ($msg) use ($pdo, $channel, $queueOut) {
       if ($sqlState === '23505') {
         $which = (str_contains($e->getMessage(), 'uq_login_info_email')) ? 'email' : 'username';
         $resp = ['ok' => false, 'error' => "Duplicate $which"];
-      } elseif ($sqlState === '23514') {
-        $resp = ['ok' => false, 'error' => 'Check constraint failed (DOB must be 13+ years, etc.)'];
       } else {
         $resp = ['ok' => false, 'error' => 'DB error: ' . $e->getMessage()];
       }
