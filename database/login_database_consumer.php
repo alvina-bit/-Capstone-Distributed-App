@@ -24,8 +24,8 @@ try {
 
 // RabbitMQ
 try {
-  echo "Connecting to RabbitMQ at 34.130.27.222...\n";
-  $connection = new AMQPStreamConnection('34.130.27.222', 5672, 'hayk', 'it490');
+  echo "Connecting to RabbitMQ at 34.130.143.24...\n";
+  $connection = new AMQPStreamConnection('34.130.143.24', 5672, 'hayk', 'it490');
   $channel = $connection->channel();
   echo "Connected to RabbitMQ\n";
 } catch (Exception $e) {
