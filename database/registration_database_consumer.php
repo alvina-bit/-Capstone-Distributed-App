@@ -1,13 +1,13 @@
 <?php
 
-// Database Login Consumer
+// Database Registration Consumer
 
 require_once __DIR__ . '/../vendor/autoload.php';
 
 use PhpAmqpLib\Connection\AMQPStreamConnection;
 use PhpAmqpLib\Message\AMQPMessage;
 
-// DB (PostgreSQL)
+// Database (PostgreSQL)
 $dsn  = 'pgsql:host=127.0.0.1;port=5432;dbname=wtf_app';
 $user = 'wtf_user';
 $pass = 'wtf_pass';
@@ -32,8 +32,8 @@ try {
   die("RabbitMQ connection failed: " . $e->getMessage() . "\n");
 }
 
-$queueIn  = 'Login_backend_to_database';
-$queueOut = 'Login_database_to_backend';
+$queueIn  = 'Registration_backend_to_database';
+$queueOut = 'Registration_database_to_backend';
 
 // Queues
 $channel->queue_declare($queueIn,  false, true, false, false);
@@ -41,35 +41,41 @@ $channel->queue_declare($queueOut, false, true, false, false);
 
 $callback = function ($msg) use ($pdo, $channel, $queueOut) {
   echo "[x] Received message from backend: {$msg->body}\n";
-  $data = json_decode($msg->body, true) ?: [];
+  $d = json_decode($msg->body, true) ?: [];
 
-  $login    = $data['login'] ?? $data['email'] ?? $data['username'] ?? null;
-  $password = $data['password'] ?? null;
-
-  if (!$login || !$password) {
-    $resp = ['ok' => false, 'error' => 'Missing login or password'];
+  $required = ['first_name','last_name','dob','email','username','password'];
+  $missing = array_values(array_diff($required, array_keys(array_filter($d, fn($v) => $v !== null && $v !== ''))));
+  if ($missing) {
+    $resp = ['ok' => false, 'error' => 'Missing fields: ' . implode(', ', $missing)];
   } else {
     try {
       $sql = "
-        SELECT id, first_name, last_name, email, username
-        FROM login_info
-        WHERE (email = :login OR username = :login)
-          AND password_hash = :password
-        LIMIT 1
+        INSERT INTO login_info (first_name, last_name, dob, email, username, password_hash)
+        VALUES (:first_name, :last_name, :dob::date, :email, :username, :password)
+        RETURNING id, email, username, created_at
       ";
       $stmt = $pdo->prepare($sql);
-      $stmt->execute([':login' => $login, ':password' => $password]);
+      $stmt->execute([
+        ':first_name' => $d['first_name'],
+        ':last_name'  => $d['last_name'],
+        ':dob'        => $d['dob'],
+        ':email'      => $d['email'],
+        ':username'   => $d['username'],
+        ':password'   => $d['password'],
+      ]);
       $row = $stmt->fetch();
-
-      if ($row) {
-        echo "[✓] Auth success for {$row['username']}\n";
-        $resp = ['ok' => true, 'user' => $row];
-      } else {
-        echo "[!] Auth failed for $login\n";
-        $resp = ['ok' => false, 'error' => 'Invalid credentials'];
-      }
+      echo "[✓] Inserted user {$row['username']} ({$row['email']})\n";
+      $resp = ['ok' => true, 'user' => $row];
     } catch (PDOException $e) {
-      $resp = ['ok' => false, 'error' => 'DB error: ' . $e->getMessage()];
+      $sqlState = $e->getCode();
+      if ($sqlState === '23505') {
+        $which = (str_contains($e->getMessage(), 'uq_login_info_email')) ? 'email' : 'username';
+        $resp = ['ok' => false, 'error' => "Duplicate $which"];
+      } elseif ($sqlState === '23514') {
+        $resp = ['ok' => false, 'error' => 'Check constraint failed (DOB must be 13+ years, etc.)'];
+      } else {
+        $resp = ['ok' => false, 'error' => 'DB error: ' . $e->getMessage()];
+      }
     }
   }
 
