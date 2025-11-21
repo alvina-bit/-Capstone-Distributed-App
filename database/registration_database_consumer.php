@@ -50,7 +50,7 @@ $callback = function ($msg) use ($pdo, $channel, $queueOut) {
   } else {
     try {
       $sql = "
-        INSERT INTO login_info (first_name, last_name, dob, email, username, password_hash)
+        INSERT INTO login_info (first_name, last_name, dob, email, username, password)
         VALUES (:first_name, :last_name, :dob::date, :email, :username, :password)
         RETURNING id, email, username, created_at
       ";
