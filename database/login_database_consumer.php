@@ -54,7 +54,7 @@ $callback = function ($msg) use ($pdo, $channel, $queueOut) {
         SELECT id, first_name, last_name, email, username
         FROM login_info
         WHERE (email = :login OR username = :login)
-          AND password_hash = :password
+          AND password = :password
         LIMIT 1
       ";
       $stmt = $pdo->prepare($sql);
