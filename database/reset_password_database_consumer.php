@@ -54,9 +54,9 @@ $callback = function ($msg) use ($pdo, $channel, $queueOut) {
       if ($currentPassword !== null) {
         $sql = "
           UPDATE login_info
-          SET password_hash = :new_password
+          SET password = :new_password
           WHERE (email = :login OR username = :login)
-            AND password_hash = :current_password
+            AND password = :current_password
           RETURNING id, email, username, updated_at
         ";
         $params = [
@@ -67,7 +67,7 @@ $callback = function ($msg) use ($pdo, $channel, $queueOut) {
       } else {
         $sql = "
           UPDATE login_info
-          SET password_hash = :new_password
+          SET password = :new_password
           WHERE (email = :login OR username = :login)
           RETURNING id, email, username, updated_at
         ";
