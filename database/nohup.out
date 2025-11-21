@@ -1,0 +1,4 @@
+Connected to PostgreSQL (wtf_app)
+Connecting to RabbitMQ at 34.130.143.24...
+Connected to RabbitMQ
+[*] Waiting for DB requests on Registration_backend_to_database. Press CTRL+C to exit
