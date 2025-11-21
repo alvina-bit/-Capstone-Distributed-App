@@ -22,51 +22,14 @@ try {
   die("PostgreSQL connection failed: " . $e->getMessage() . "\n");
 }
 
-/**
- * Connect to the first available RabbitMQ node in the cluster.
- *
- * Priority order:
- *   rmq1 (primary) -> rmq2 -> rmq3
- */
-function connectRabbitMqCluster(): array {
-  $nodes = [
-    '34.130.143.24',  // rmq1 - primary
-    '34.130.44.170',  // rmq2
-    '34.130.153.106', // rmq3
-  ];
-
-  $port     = 5672;
-  $user     = 'hayk';
-  $password = 'it490';
-
-  foreach ($nodes as $host) {
-    try {
-      echo "Trying RabbitMQ node {$host}:{$port}...\n";
-
-      $connection = new AMQPStreamConnection(
-        $host,
-        $port,
-        $user,
-        $password
-      );
-
-      $channel = $connection->channel();
-      echo "Connected to RabbitMQ node {$host}\n";
-
-      return [$connection, $channel];
-    } catch (Exception $e) {
-      echo "Failed to connect to {$host}: {$e->getMessage()}\n";
-    }
-  }
-
-  throw new Exception("RabbitMQ cluster connection failed: all nodes unreachable.");
-}
-
-// RabbitMQ connection (cluster-aware)
+// RabbitMQ
 try {
-  [$connection, $channel] = connectRabbitMqCluster();
+  echo "Connecting to RabbitMQ at 34.130.27.222...\n";
+  $connection = new AMQPStreamConnection('34.130.27.222', 5672, 'hayk', 'it490');
+  $channel = $connection->channel();
+  echo "Connected to RabbitMQ\n";
 } catch (Exception $e) {
-  die($e->getMessage() . "\n");
+  die("RabbitMQ connection failed: " . $e->getMessage() . "\n");
 }
 
 $queueIn  = 'Login_backend_to_database';
@@ -91,7 +54,7 @@ $callback = function ($msg) use ($pdo, $channel, $queueOut) {
         SELECT id, first_name, last_name, email, username
         FROM login_info
         WHERE (email = :login OR username = :login)
-          AND password = :password
+          AND password_hash = :password
         LIMIT 1
       ";
       $stmt = $pdo->prepare($sql);
@@ -117,15 +80,10 @@ $callback = function ($msg) use ($pdo, $channel, $queueOut) {
 
 $channel->basic_consume($queueIn, '', false, true, false, false, $callback);
 
-echo "[*] Waiting for DB login requests on {$queueIn}. Press CTRL+C to exit\n";
+echo "[*] Waiting for DB requests on {$queueIn}. Press CTRL+C to exit\n";
 while ($channel->is_consuming()) {
-  try {
-    $channel->wait();
-  } catch (Exception $e) {
-    echo "Error while consuming: " . $e->getMessage() . "\n";
-    // Here you could implement reconnect+failover if you want:
-    // break; and then re-call connectRabbitMqCluster(), re-declare queues, etc.
-  }
+  try { $channel->wait(); }
+  catch (Exception $e) { echo "Error while consuming: " . $e->getMessage() . "\n"; }
 }
 
 $channel->close();
