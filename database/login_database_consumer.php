@@ -30,8 +30,8 @@ try {
     die("RabbitMQ connection failed: " . $e->getMessage() . "\n");
 }
 
-$queueIn  = 'Login_backend_to_database';
-$queueOut = 'Login_database_to_backend';
+$queueIn  = 'Login_backend_to_database_q5';
+$queueOut = 'Login_database_to_backend_q5';
 
 // Declare quorum queues instead of classic queues
 declare_quorum_queue($channel, $queueIn);
