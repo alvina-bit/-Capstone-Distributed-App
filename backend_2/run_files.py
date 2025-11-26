@@ -3,7 +3,7 @@ import subprocess, sys, time
 services = [
     "login_backend2.py",
     "resetpassword2.py",
-    "registeration_backend2.py",
+    "registration_backend2.py",
 
 ]
 

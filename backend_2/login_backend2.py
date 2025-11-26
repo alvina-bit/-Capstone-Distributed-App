@@ -1,10 +1,16 @@
 import pika
 import json
+import os
+
+# Node Establishment
+NODE_ROLE = os.getenv("NODE_ROLE", "PRIMARY").upper()
+CONSUMER_PRIORITY = 10 if NODE_ROLE == "PRIMARY" else 5
+print (f"[NODE] Role={NODE_ROLE}, consumer priority={CONSUMER_PRIORITY}")
 
 # ------------------------------------------------------------
 # RabbitMQ Configuration
 # ------------------------------------------------------------
-RABBITMQ_HOST = '34.130.251.52'
+RABBITMQ_HOST = '34.130.143.24'
 RABBITMQ_PORT = 5672
 USERNAME = 'hayk'
 PASSWORD = 'it490'
@@ -80,7 +86,8 @@ def process_database_message(ch, method, properties, body):
 channel.basic_consume(
     queue='Login_database_to_backend',
     on_message_callback=process_database_message,
-    auto_ack=True
+    auto_ack=True,
+    arguments={'x-priority': CONSUMER_PRIORITY}
 )
 
 print("[🟢] Login Backend2 is now listening for messages from Database...")
@@ -92,3 +99,4 @@ except KeyboardInterrupt:
     print("\n[⚠️] Interrupted manually. Closing connection...")
     connection.close()
     print("[✔] RabbitMQ connection closed.")
+

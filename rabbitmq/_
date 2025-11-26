@@ -1,0 +1,34 @@
+#!/bin/bash
+#!/bin/bash
+
+QUEUES=(
+"Login_backend_to_database"
+"Login_backend_to_frontend"
+"Login_database_to_backend"
+"Login_frontend_to_backend"
+
+"Registration_backend_to_database"
+"Registration_backend_to_frontend"
+"Registration_database_to_backend"
+"Registration_frontend_to_backend"
+
+"ResetPass_backend_to_database"
+"ResetPass_backend_to_frontend"
+"ResetPass_database_to_backend"
+"ResetPass_frontend_to_backend"
+
+"Username_backend_to_frontend"
+)
+
+echo "Creating 5-node quorum queues (RabbitMQ 4.x compatible)..."
+
+for q in "${QUEUES[@]}"; do
+    NEW_QUEUE="${q}_q5"
+
+    echo "Declaring quorum queue: $NEW_QUEUE"
+
+    sudo rabbitmqadmin declare queue name="$NEW_QUEUE" \
+        arguments='{"x-queue-type":"quorum", "x-quorum-initial-group-size":5}'
+done
+
+echo "DONE — quorum queues created without touching classic queues!"
