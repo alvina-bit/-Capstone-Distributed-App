@@ -15,56 +15,97 @@ $allowed = [
 
 // Security check
 if (!in_array($queue, $allowed)) {
-  // Invalid queue request — silently stop
-  exit;
+  exit; // invalid queue
 }
 
 try {
-  $conn = new AMQPStreamConnection(RABBIT_IP, RABBIT_PORT, RABBIT_USER, RABBIT_PASS, RABBIT_VHOST);
+  $conn = new AMQPStreamConnection(
+    RABBIT_IP, RABBIT_PORT, RABBIT_USER, RABBIT_PASS, RABBIT_VHOST
+  );
   $ch = $conn->channel();
+
   $ch->queue_declare($queue, false, true, false, false);
 
-  $msg = $ch->basic_get($queue);
+  // 🧠 Wait for backend response: up to 5 seconds
+  $attempts = 0;
+  $msg = null;
+
+  while ($attempts < 25) { // 25 × 200ms = 5 seconds
+    $msg = $ch->basic_get($queue);
+    if ($msg) break;
+    usleep(200000); // wait 0.2 sec
+    $attempts++;
+  }
 
   if ($msg) {
     $data = json_decode($msg->body, true);
     $ch->basic_ack($msg->getDeliveryTag());
 
-    // If login success → set session + redirect immediately
-    if ($queue === 'Login_backend_to_frontend' && isset($data['status']) && $data['status'] === 'success') {
-      $_SESSION['user_email']   = $data['email'] ?? '';
-      $_SESSION['username']     = $data['user']['username'] ?? '';
-      $_SESSION['first_name']   = $data['user']['first_name'] ?? '';
-      $_SESSION['last_name']    = $data['user']['last_name'] ?? '';
-      $_SESSION['login_success'] = true;
+    /* --------------------------------------
+       LOGIN RESPONSE HANDLING
+    ---------------------------------------*/
+    if ($queue === 'Login_backend_to_frontend') {
 
-      $ch->close();
-      $conn->close();
+      if (isset($data['status']) && $data['status'] === 'success') {
 
-      // Redirect to dashboard.php
-      header("Location: dashboard.php");
+        // Set session
+        $_SESSION['user_email']   = $data['email'] ?? '';
+        $_SESSION['username']     = $data['user']['username'] ?? '';
+        $_SESSION['first_name']   = $data['user']['first_name'] ?? '';
+        $_SESSION['last_name']    = $data['user']['last_name'] ?? '';
+
+        $ch->close();
+        $conn->close();
+
+        header("Location: dashboard.php");
+        exit;
+      }
+
+      if (isset($data['status']) && $data['status'] === 'failed') {
+        $_SESSION['login_error'] = "Invalid username or password.";
+        $ch->close();
+        $conn->close();
+        header("Location: login.php");
+        exit;
+      }
+    }
+
+    /* --------------------------------------
+       REGISTRATION RESPONSE (if needed)
+    ---------------------------------------*/
+    if ($queue === 'Registration_backend_to_frontend') {
+      header("Location: registration_confirm.php");
       exit;
     }
 
-    // Login failed — go back to login page silently
-    if ($queue === 'Login_backend_to_frontend' && isset($data['status']) && $data['status'] === 'failed') {
-      $_SESSION['login_error'] = "Invalid email or password.";
-      $ch->close();
-      $conn->close();
-      header("Location: login.php");
+    /* --------------------------------------
+       RESET PASSWORD RESPONSE
+    ---------------------------------------*/
+    if ($queue === 'ResetPass_backend_to_frontend') {
+      header("Location: reset_password_confirm.php");
+      exit;
+    }
+
+    /* --------------------------------------
+       USERNAME RECOVERY RESPONSE
+    ---------------------------------------*/
+    if ($queue === 'Username_backend_to_frontend') {
+      header("Location: forget_username_confirm.php");
       exit;
     }
   }
 
-  // If no message yet, just end quietly (no output)
+  // ❗ If no message received after full wait → timeout
+  $_SESSION['login_error'] = "Login server is busy. Try again.";
   $ch->close();
   $conn->close();
+  header("Location: login.php");
   exit;
 
 } catch (Exception $e) {
-  // Log errors silently instead of showing to user
   error_log("RMQ Web Consumer Error: " . $e->getMessage());
+  $_SESSION['login_error'] = "Internal system error.";
+  header("Location: login.php");
   exit;
 }
 ?>
-
