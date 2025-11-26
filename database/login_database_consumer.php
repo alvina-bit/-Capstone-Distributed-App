@@ -3,8 +3,8 @@
 // Database Login Consumer
 
 require_once __DIR__ . '/../vendor/autoload.php';
+require_once __DIR__ . '/../connection.php';
 
-use PhpAmqpLib\Connection\AMQPStreamConnection;
 use PhpAmqpLib\Message\AMQPMessage;
 
 // DB (PostgreSQL)
@@ -13,77 +13,91 @@ $user = 'wtf_user';
 $pass = 'wtf_pass';
 
 try {
-  $pdo = new PDO($dsn, $user, $pass, [
-    PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
-    PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
-  ]);
-  echo "Connected to PostgreSQL (wtf_app)\n";
+    $pdo = new PDO($dsn, $user, $pass, [
+        PDO::ATTR_ERRMODE            => PDO::ERRMODE_EXCEPTION,
+        PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
+    ]);
+    echo "Connected to PostgreSQL (wtf_app)\n";
 } catch (PDOException $e) {
-  die("PostgreSQL connection failed: " . $e->getMessage() . "\n");
+    die("PostgreSQL connection failed: " . $e->getMessage() . "\n");
 }
 
-// RabbitMQ
+// RabbitMQ (via clustered connection helper)
 try {
-  echo "Connecting to RabbitMQ at 34.130.143.24...\n";
-  $connection = new AMQPStreamConnection('34.130.143.24', 5672, 'hayk', 'it490');
-  $channel = $connection->channel();
-  echo "Connected to RabbitMQ\n";
+    $connection = create_rabbit_connection();   // 👈 uses your rmq1–rmq5 logic
+    $channel    = $connection->channel();
+    echo "RabbitMQ connection established via helper\n";
 } catch (Exception $e) {
-  die("RabbitMQ connection failed: " . $e->getMessage() . "\n");
+    die("RabbitMQ connection failed: " . $e->getMessage() . "\n");
 }
 
 $queueIn  = 'Login_backend_to_database';
 $queueOut = 'Login_database_to_backend';
 
-// Queues
-$channel->queue_declare($queueIn,  false, true, false, false);
-$channel->queue_declare($queueOut, false, true, false, false);
+// Declare quorum queues instead of classic queues
+declare_quorum_queue($channel, $queueIn);
+declare_quorum_queue($channel, $queueOut);
 
 $callback = function ($msg) use ($pdo, $channel, $queueOut) {
-  echo "[x] Received message from backend: {$msg->body}\n";
-  $data = json_decode($msg->body, true) ?: [];
+    echo "[x] Received message from backend: {$msg->body}\n";
+    $data = json_decode($msg->body, true) ?: [];
 
-  $login    = $data['login'] ?? $data['email'] ?? $data['username'] ?? null;
-  $password = $data['password'] ?? null;
+    $login    = $data['login'] ?? $data['email'] ?? $data['username'] ?? null;
+    $password = $data['password'] ?? null;
 
-  if (!$login || !$password) {
-    $resp = ['ok' => false, 'error' => 'Missing login or password'];
-  } else {
-    try {
-      $sql = "
-        SELECT id, first_name, last_name, email, username
-        FROM login_info
-        WHERE (email = :login OR username = :login)
-          AND password = :password
-        LIMIT 1
-      ";
-      $stmt = $pdo->prepare($sql);
-      $stmt->execute([':login' => $login, ':password' => $password]);
-      $row = $stmt->fetch();
+    if (!$login || !$password) {
+        $resp = ['ok' => false, 'error' => 'Missing login or password'];
+    } else {
+        try {
+            $sql = "
+                SELECT id, first_name, last_name, email, username
+                FROM login_info
+                WHERE (email = :login OR username = :login)
+                  AND password = :password
+                LIMIT 1
+            ";
+            $stmt = $pdo->prepare($sql);
+            $stmt->execute([':login' => $login, ':password' => $password]);
+            $row = $stmt->fetch();
 
-      if ($row) {
-        echo "[✓] Auth success for {$row['username']}\n";
-        $resp = ['ok' => true, 'user' => $row];
-      } else {
-        echo "[!] Auth failed for $login\n";
-        $resp = ['ok' => false, 'error' => 'Invalid credentials'];
-      }
-    } catch (PDOException $e) {
-      $resp = ['ok' => false, 'error' => 'DB error: ' . $e->getMessage()];
+            if ($row) {
+                echo "[✓] Auth success for {$row['username']}\n";
+                $resp = ['ok' => true, 'user' => $row];
+            } else {
+                echo "[!] Auth failed for $login\n";
+                $resp = ['ok' => false, 'error' => 'Invalid credentials'];
+            }
+        } catch (PDOException $e) {
+            $resp = ['ok' => false, 'error' => 'DB error: ' . $e->getMessage()];
+        }
     }
-  }
 
-  $out = new AMQPMessage(json_encode($resp));
-  $channel->basic_publish($out, '', $queueOut);
-  echo "[x] Sent response to backend queue\n";
+    $out = new AMQPMessage(
+        json_encode($resp),
+        ['delivery_mode' => AMQPMessage::DELIVERY_MODE_PERSISTENT]
+    );
+
+    $channel->basic_publish($out, '', $queueOut);
+    echo "[x] Sent response to backend queue\n";
 };
 
-$channel->basic_consume($queueIn, '', false, true, false, false, $callback);
+$channel->basic_consume(
+    $queueIn,
+    '',
+    false,
+    true,   
+    false,
+    false,
+    $callback
+);
 
 echo "[*] Waiting for DB requests on {$queueIn}. Press CTRL+C to exit\n";
 while ($channel->is_consuming()) {
-  try { $channel->wait(); }
-  catch (Exception $e) { echo "Error while consuming: " . $e->getMessage() . "\n"; }
+    try {
+        $channel->wait();
+    } catch (Exception $e) {
+        echo "Error while consuming: " . $e->getMessage() . "\n";
+    }
 }
 
 $channel->close();
