@@ -1,13 +1,13 @@
 <?php
 
-// Database Reset Password Consumer
+// Database Reset Password Consumer (MySQL / MariaDB)
 
 require_once __DIR__ . '/../vendor/autoload.php';
 require_once __DIR__ . '/connection.php';
 use PhpAmqpLib\Message\AMQPMessage;
 
-// Database PostgreSQL
-$dsn  = 'pgsql:host=127.0.0.1;port=5432;dbname=wtf_app';
+// Database (MySQL / MariaDB)
+$dsn  = 'mysql:host=127.0.0.1;port=3306;dbname=wtf_app;charset=utf8mb4';
 $user = 'wtf_user';
 $pass = 'wtf_pass';
 
@@ -16,12 +16,12 @@ try {
         PDO::ATTR_ERRMODE            => PDO::ERRMODE_EXCEPTION,
         PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
     ]);
-    echo "Connected to PostgreSQL (wtf_app)\n";
+    echo "Connected to MySQL (wtf_app)\n";
 } catch (PDOException $e) {
-    die("PostgreSQL connection failed: " . $e->getMessage() . "\n");
+    die("MySQL connection failed: " . $e->getMessage() . "\n");
 }
 
-// RabbitMQ via helper (clustered nodes, timeouts, heartbeat)
+// RabbitMQ via clustered helper
 try {
     $connection = create_rabbit_connection();
     $channel    = $connection->channel();
@@ -30,32 +30,34 @@ try {
     die("RabbitMQ connection failed: " . $e->getMessage() . "\n");
 }
 
-$queueIn  = 'ResetPass_backend_to_database_q5';
-$queueOut = 'ResetPass_database_to_backend_q5';
+// Adjust queue names if your original file used slightly different ones
+$queueIn  = 'ResetPassword_backend_to_database_q5';
+$queueOut = 'ResetPassword_database_to_backend_q5';
 
 // Declare quorum queues instead of classic queues
 declare_quorum_queue($channel, $queueIn);
 declare_quorum_queue($channel, $queueOut);
 
 $callback = function ($msg) use ($pdo, $channel, $queueOut) {
-    echo "[x] Received message from backend: {$msg->body}\n";
+    echo "[x] Received reset-password request from backend: {$msg->body}\n";
     $d = json_decode($msg->body, true) ?: [];
 
-    $login           = $d['login'] ?? $d['email'] ?? $d['username'] ?? null;
-    $newPassword     = $d['new_password'] ?? $d['password'] ?? null;
-    $currentPassword = $d['current_password'] ?? null;
+    $login          = $d['login']           ?? null; // email or username
+    $newPassword    = $d['new_password']    ?? null;
+    $currentPassword = $d['current_password'] ?? null; // optional (may be null for "forgot password" flow)
 
-    if (!$login || $newPassword === null || $newPassword === '') {
+    if ($login === null || $login === '' || $newPassword === null || $newPassword === '') {
         $resp = ['ok' => false, 'error' => 'Missing login or new_password'];
     } else {
         try {
-            if ($currentPassword !== null) {
+            // Build the UPDATE depending on whether current_password was supplied
+            if ($currentPassword !== null && $currentPassword !== '') {
+                // Require correct current password
                 $sql = "
                     UPDATE login_info
                     SET password = :new_password
                     WHERE (email = :login OR username = :login)
                       AND password = :current_password
-                    RETURNING id, email, username, updated_at
                 ";
                 $params = [
                     ':new_password'     => $newPassword,
@@ -63,11 +65,11 @@ $callback = function ($msg) use ($pdo, $channel, $queueOut) {
                     ':current_password' => $currentPassword,
                 ];
             } else {
+                // No current password check (e.g. password reset with a token already validated by backend)
                 $sql = "
                     UPDATE login_info
                     SET password = :new_password
-                    WHERE (email = :login OR username = :login)
-                    RETURNING id, email, username, updated_at
+                    WHERE email = :login OR username = :login
                 ";
                 $params = [
                     ':new_password' => $newPassword,
@@ -75,14 +77,30 @@ $callback = function ($msg) use ($pdo, $channel, $queueOut) {
                 ];
             }
 
+            // Execute the update
             $stmt = $pdo->prepare($sql);
             $stmt->execute($params);
-            $row = $stmt->fetch();
+
+            // If at least one row was updated, fetch the user for confirmation
+            if ($stmt->rowCount() > 0) {
+                $sql = "
+                    SELECT id, email, username, updated_at
+                    FROM login_info
+                    WHERE email = :login OR username = :login
+                    LIMIT 1
+                ";
+                $stmt = $pdo->prepare($sql);
+                $stmt->execute([':login' => $login]);
+                $row = $stmt->fetch();
+            } else {
+                $row = false;
+            }
 
             if ($row) {
-                echo "[✓] Password updated for {$row['username']}\n";
+                echo "[✓] Password updated for {$row['username']} ({$row['email']})\n";
                 $resp = ['ok' => true, 'user' => $row];
             } else {
+                echo "[!] Password update failed for '{$login}'\n";
                 $resp = ['ok' => false, 'error' => 'Update failed (invalid user or current password)'];
             }
         } catch (PDOException $e) {
@@ -90,26 +108,27 @@ $callback = function ($msg) use ($pdo, $channel, $queueOut) {
         }
     }
 
+    // Make message persistent for durable quorum queue
     $out = new AMQPMessage(
         json_encode($resp),
         ['delivery_mode' => AMQPMessage::DELIVERY_MODE_PERSISTENT]
     );
 
     $channel->basic_publish($out, '', $queueOut);
-    echo "[x] Sent response to backend queue\n";
+    echo "[x] Sent reset-password response to backend queue\n";
 };
 
 $channel->basic_consume(
     $queueIn,
     '',
     false,
-    true,   
+    true,
     false,
     false,
     $callback
 );
 
-echo "[*] Waiting for DB requests on {$queueIn}. Press CTRL+C to exit\n";
+echo "[*] Waiting for reset-password DB requests on {$queueIn}. Press CTRL+C to exit\n";
 while ($channel->is_consuming()) {
     try {
         $channel->wait();
