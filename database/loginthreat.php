@@ -1,13 +1,13 @@
 <?php
 
-// Database Login Consumer
+// Database Login Consumer (MySQL / MariaDB)
 
 require_once __DIR__ . '/../vendor/autoload.php';
 require_once __DIR__ . '/connection.php';
 use PhpAmqpLib\Message\AMQPMessage;
 
-// DB (PostgreSQL)
-$dsn  = 'pgsql:host=127.0.0.1;port=5432;dbname=wtf_app';
+// DB (MySQL / MariaDB)
+$dsn  = 'mysql:host=127.0.0.1;port=3306;dbname=wtf_app;charset=utf8mb4';
 $user = 'wtf_user';
 $pass = 'wtf_pass';
 
@@ -16,14 +16,14 @@ try {
         PDO::ATTR_ERRMODE            => PDO::ERRMODE_EXCEPTION,
         PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
     ]);
-    echo "Connected to PostgreSQL (wtf_app)\n";
+    echo "Connected to MySQL (wtf_app)\n";
 } catch (PDOException $e) {
-    die("PostgreSQL connection failed: " . $e->getMessage() . "\n");
+    die("MySQL connection failed: " . $e->getMessage() . "\n");
 }
 
 // RabbitMQ (via clustered connection helper)
 try {
-    $connection = create_rabbit_connection();   // 👈 uses rmq1–rmq5 cluster logic
+    $connection = create_rabbit_connection();   // uses rmq1–rmq5 cluster logic
     $channel    = $connection->channel();
     echo "RabbitMQ connection established via helper\n";
 } catch (Exception $e) {
@@ -59,14 +59,20 @@ $callback = function ($msg) use ($pdo, $channel, $queueOut) {
                 LIMIT 1
             ";
             $stmt = $pdo->prepare($sql);
-            $stmt->execute([':login' => $login, ':password' => $password]);
+            $stmt->execute([
+                ':login'    => $login,
+                ':password' => $password,
+            ]);
             $row = $stmt->fetch();
 
             if ($row) {
-                echo "[✓] Auth success for {$row['username']} from IP $client_ip\n";
-                $resp = ['ok' => true, 'user' => $row];
+                echo "[✓] Successful login for {$row['username']} ({$row['email']}) from IP $client_ip\n";
+                $resp = [
+                    'ok'   => true,
+                    'user' => $row,
+                ];
             } else {
-                echo "[!] Auth failed for $login from IP $client_ip\n";
+                echo "[!] Invalid login attempt for '{$login}' from IP $client_ip\n";
                 $resp = ['ok' => false, 'error' => 'Invalid credentials'];
             }
         } catch (PDOException $e) {
@@ -90,7 +96,7 @@ $channel->basic_consume(
     $queueIn,
     '',
     false,
-    true,   
+    true,
     false,
     false,
     $callback
