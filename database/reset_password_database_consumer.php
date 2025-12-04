@@ -31,8 +31,8 @@ try {
 }
 
 // Adjust queue names if your original file used slightly different ones
-$queueIn  = 'ResetPassword_backend_to_database_q5';
-$queueOut = 'ResetPassword_database_to_backend_q5';
+$queueIn  = 'ResetPass_backend_to_database_q5';
+$queueOut = 'ResetPass_backend_to_database_q5';
 
 // Declare quorum queues instead of classic queues
 declare_quorum_queue($channel, $queueIn);
