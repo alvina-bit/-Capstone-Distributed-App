@@ -55,6 +55,9 @@ $callback = function ($msg) use ($pdo, $channel, $queueOut) {
         $resp = ['ok' => false, 'error' => 'Missing fields: ' . implode(', ', $missing)];
     } else {
         try {
+            // Hash password with bcrypt before inserting
+            $hashedPassword = password_hash($d['password'], PASSWORD_BCRYPT);
+
             // Insert the user (MySQL / MariaDB)
             $sql = "
                 INSERT INTO login_info (first_name, last_name, dob, email, username, password)
@@ -67,7 +70,7 @@ $callback = function ($msg) use ($pdo, $channel, $queueOut) {
                 ':dob'        => $d['dob'],      // 'YYYY-MM-DD'
                 ':email'      => $d['email'],
                 ':username'   => $d['username'],
-                ':password'   => $d['password'],
+                ':password'   => $hashedPassword,
             ]);
 
             // Fetch the row we just inserted using lastInsertId()
