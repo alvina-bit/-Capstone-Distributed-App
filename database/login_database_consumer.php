@@ -43,29 +43,31 @@ $callback = function ($msg) use ($pdo, $channel, $queueOut) {
     $d = json_decode($msg->body, true) ?: [];
 
     $login    = $d['login']    ?? null;  // email or username
-    $password = $d['password'] ?? null;
+    $password = $d['password'] ?? null;  // plain-text password from client
 
     if ($login === null || $login === '' || $password === null || $password === '') {
         $resp = ['ok' => false, 'error' => 'Missing login or password'];
     } else {
         try {
-            // Simple login check (plaintext password; swap to hashes if your app uses them)
+            // Fetch user by email/username only; password is checked with password_verify (bcrypt)
             $sql = "
-                SELECT id, email, username, created_at
+                SELECT id, email, username, password, created_at
                 FROM login_info
                 WHERE (email = :login OR username = :login)
-                  AND password = :password
                 LIMIT 1
             ";
             $stmt = $pdo->prepare($sql);
             $stmt->execute([
-                ':login'    => $login,
-                ':password' => $password,
+                ':login' => $login,
             ]);
             $row = $stmt->fetch();
 
-            if ($row) {
+            if ($row && password_verify($password, $row['password'])) {
                 echo "[✓] Successful login for {$row['username']} ({$row['email']})\n";
+
+                // Never send hashed password back to the backend
+                unset($row['password']);
+
                 $resp = ['ok' => true, 'user' => $row];
             } else {
                 echo "[!] Invalid login attempt for '{$login}'\n";
