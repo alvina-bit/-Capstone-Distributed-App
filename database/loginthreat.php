@@ -1,6 +1,6 @@
 <?php
 
-// Database Login Consumer (MySQL / MariaDB)
+// Database Login Threat Consumer (MySQL / MariaDB)
 
 require_once __DIR__ . '/../vendor/autoload.php';
 require_once __DIR__ . '/connection.php';
@@ -41,32 +41,35 @@ $callback = function ($msg) use ($pdo, $channel, $queueOut) {
     echo "[x] Received message from backend: {$msg->body}\n";
     $data = json_decode($msg->body, true) ?: [];
 
-    // Extract client IP — VERY IMPORTANT
+    // Extract client IP
     $client_ip = $data['client_ip'] ?? 'UNKNOWN_IP';
 
     $login    = $data['login'] ?? $data['email'] ?? $data['username'] ?? null;
-    $password = $data['password'] ?? null;
+    $password = $data['password'] ?? null;  // plain text from client
 
     if (!$login || !$password) {
         $resp = ['ok' => false, 'error' => 'Missing login or password'];
     } else {
         try {
+            // Fetch user by email/username only; verify password using bcrypt hash
             $sql = "
-                SELECT id, first_name, last_name, email, username
+                SELECT id, first_name, last_name, email, username, password
                 FROM login_info
                 WHERE (email = :login OR username = :login)
-                  AND password = :password
                 LIMIT 1
             ";
             $stmt = $pdo->prepare($sql);
             $stmt->execute([
-                ':login'    => $login,
-                ':password' => $password,
+                ':login' => $login,
             ]);
             $row = $stmt->fetch();
 
-            if ($row) {
+            if ($row && password_verify($password, $row['password'])) {
                 echo "[✓] Successful login for {$row['username']} ({$row['email']}) from IP $client_ip\n";
+
+                // Never send hash back
+                unset($row['password']);
+
                 $resp = [
                     'ok'   => true,
                     'user' => $row,
@@ -80,7 +83,7 @@ $callback = function ($msg) use ($pdo, $channel, $queueOut) {
         }
     }
 
-    // ADD IP TO RESPONSE — SO BACKEND2 CAN LOG IT
+    // Include IP in response so backend2 can log it
     $resp['client_ip'] = $client_ip;
 
     $out = new AMQPMessage(
