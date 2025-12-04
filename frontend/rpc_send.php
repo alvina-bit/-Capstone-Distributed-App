@@ -7,7 +7,7 @@ require_once __DIR__ . '/rmq_producer.php';
 /**
  * Sends JSON data to the specified RabbitMQ queue.
  * Example:
- *   send_to_queue("Registration_frontend_to_backend", $formData);
+ *   send_to_queue("Registration_frontend_to_backend_q5", $formData);
  */
 function send_to_queue($queue, $data) {
     $payload = json_encode($data);

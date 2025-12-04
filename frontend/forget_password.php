@@ -8,7 +8,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     ];
 
     //  RabbitMQ queue
-    send_to_queue('ResetPass_frontend_to_backend', [
+    send_to_queue('ResetPass_frontend_to_backend_q5', [
         'type' => 'reset',
         'payload' => $formData
     ]);
