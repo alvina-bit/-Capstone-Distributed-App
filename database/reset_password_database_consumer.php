@@ -42,66 +42,83 @@ $callback = function ($msg) use ($pdo, $channel, $queueOut) {
     echo "[x] Received reset-password request from backend: {$msg->body}\n";
     $d = json_decode($msg->body, true) ?: [];
 
-    $login          = $d['login']           ?? null; // email or username
-    $newPassword    = $d['new_password']    ?? null;
+    $login           = $d['login']            ?? null; // email or username
+    $newPassword     = $d['new_password']     ?? null;
     $currentPassword = $d['current_password'] ?? null; // optional (may be null for "forgot password" flow)
 
     if ($login === null || $login === '' || $newPassword === null || $newPassword === '') {
         $resp = ['ok' => false, 'error' => 'Missing login or new_password'];
     } else {
         try {
-            // Build the UPDATE depending on whether current_password was supplied
-            if ($currentPassword !== null && $currentPassword !== '') {
-                // Require correct current password
-                $sql = "
-                    UPDATE login_info
-                    SET password = :new_password
-                    WHERE (email = :login OR username = :login)
-                      AND password = :current_password
-                ";
-                $params = [
-                    ':new_password'     => $newPassword,
-                    ':login'            => $login,
-                    ':current_password' => $currentPassword,
-                ];
-            } else {
-                // No current password check (e.g. password reset with a token already validated by backend)
-                $sql = "
-                    UPDATE login_info
-                    SET password = :new_password
-                    WHERE email = :login OR username = :login
-                ";
-                $params = [
-                    ':new_password' => $newPassword,
-                    ':login'        => $login,
-                ];
-            }
-
-            // Execute the update
+            // 1) Look up the user first (to get the stored bcrypt hash)
+            $sql = "
+                SELECT id, email, username, password
+                FROM login_info
+                WHERE email = :login OR username = :login
+                LIMIT 1
+            ";
             $stmt = $pdo->prepare($sql);
-            $stmt->execute($params);
+            $stmt->execute([':login' => $login]);
+            $user = $stmt->fetch();
 
-            // If at least one row was updated, fetch the user for confirmation
-            if ($stmt->rowCount() > 0) {
-                $sql = "
-                    SELECT id, email, username, updated_at
-                    FROM login_info
-                    WHERE email = :login OR username = :login
-                    LIMIT 1
-                ";
-                $stmt = $pdo->prepare($sql);
-                $stmt->execute([':login' => $login]);
-                $row = $stmt->fetch();
+            if (!$user) {
+                echo "[!] Password reset: user not found for '{$login}'\n";
+                $resp = ['ok' => false, 'error' => 'User not found'];
             } else {
-                $row = false;
-            }
+                // 2) If current password provided, verify it using bcrypt
+                if ($currentPassword !== null && $currentPassword !== '') {
+                    if (!password_verify($currentPassword, $user['password'])) {
+                        echo "[!] Password reset: invalid current password for '{$login}'\n";
+                        $resp = ['ok' => false, 'error' => 'Invalid current password'];
+                    } else {
+                        // current password OK, proceed
+                        $proceed = true;
+                    }
+                } else {
+                    // No current password check (e.g. token already validated in backend)
+                    $proceed = true;
+                }
 
-            if ($row) {
-                echo "[✓] Password updated for {$row['username']} ({$row['email']})\n";
-                $resp = ['ok' => true, 'user' => $row];
-            } else {
-                echo "[!] Password update failed for '{$login}'\n";
-                $resp = ['ok' => false, 'error' => 'Update failed (invalid user or current password)'];
+                if (!empty($proceed)) {
+                    // 3) Hash the new password with bcrypt
+                    $newHash = password_hash($newPassword, PASSWORD_BCRYPT);
+
+                    // 4) Update by user ID
+                    $sql = "
+                        UPDATE login_info
+                        SET password = :password
+                        WHERE id = :id
+                    ";
+                    $stmt = $pdo->prepare($sql);
+                    $stmt->execute([
+                        ':password' => $newHash,
+                        ':id'       => $user['id'],
+                    ]);
+
+                    // Check if any row was updated
+                    if ($stmt->rowCount() > 0) {
+                        // 5) Fetch user for confirmation (without password)
+                        $sql = "
+                            SELECT id, email, username, updated_at
+                            FROM login_info
+                            WHERE id = :id
+                            LIMIT 1
+                        ";
+                        $stmt = $pdo->prepare($sql);
+                        $stmt->execute([':id' => $user['id']]);
+                        $row = $stmt->fetch();
+                    } else {
+                        $row = false;
+                    }
+
+                    if ($row) {
+                        echo "[✓] Password updated for {$row['username']} ({$row['email']})\n";
+                        $resp = ['ok' => true, 'user' => $row];
+                    } else {
+                        echo "[!] Password update failed for '{$login}' (no rows affected)\n";
+                        $resp = ['ok' => false, 'error' => 'Update failed'];
+                    }
+                }
             }
         } catch (PDOException $e) {
             $resp = ['ok' => false, 'error' => 'DB error: ' . $e->getMessage()];
