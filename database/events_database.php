@@ -27,7 +27,7 @@ try {
 // ------------------------------------------------------------
 try {
     $connection = create_rabbit_connection();
-    $channel = $connection->channel();
+    $channel    = $connection->channel();
     echo "[Events-DB] Connected to RabbitMQ\n";
 } catch (Exception $e) {
     die("[Events-DB] RabbitMQ connection failed: " . $e->getMessage() . "\n");
@@ -41,7 +41,6 @@ declare_quorum_queue($channel, $queueOut);
 
 echo "[Events-DB] Listening on {$queueIn} ...\n";
 
-
 // ------------------------------------------------------------
 // MAIN CALLBACK
 // ------------------------------------------------------------
@@ -54,39 +53,38 @@ $callback = function ($msg) use ($pdo, $channel, $queueOut) {
         return;
     }
 
-    $action = $data["action"] ?? "";
-
+    $action = $data['action'] ?? '';
 
     // ============================================================
-    // ⭐ ACTION: SEARCH EVENTS (FIXED FOR ALL EVENTS)
+    // ACTION: SEARCH EVENTS
     // ============================================================
-    if ($action === "search_events") {
+    if ($action === 'search_events') {
 
-        $query    = trim($data["query"] ?? "");
-        $address = trim($data["address"] ?? "");
-        $date     = trim($data["date"] ?? "");
+        $query   = trim($data['query']   ?? '');
+        $address = trim($data['address'] ?? '');
+        $date    = trim($data['date']    ?? '');
 
-        echo "[Events-DB] SEARCH: query='{$query}', location='{$location}', date='{$date}'\n";
+        echo "[Events-DB] SEARCH: query='{$query}', address='{$address}', date='{$date}'\n";
 
-        $sql = "SELECT * FROM events WHERE 1=1";
+        $sql    = "SELECT * FROM events WHERE 1=1";
         $params = [];
 
-        // ⭐ FIX → If query is ALL or empty → DO NOT FILTER
-        if ($query !== "" && $query !== "ALL") {
+        // If query is ALL or empty → do not filter on query
+        if ($query !== '' && $query !== 'ALL') {
             $sql .= " AND (title LIKE :q OR description LIKE :q)";
-            $params[":q"] = "%{$query}%";
+            $params[':q'] = "%{$query}%";
         }
 
-        // ⭐ FIX → If location is ALL or empty → DO NOT FILTER
-        if ($address !== "" && $address !== "ALL") {
-            $sql .= " AND address LIKE :loc";
-            $params[":add"] = "%{$address}%";
+        // Address filter (if provided and not ALL)
+        if ($address !== '' && $address !== 'ALL') {
+            $sql .= " AND address LIKE :address";
+            $params[':address'] = "%{$address}%";
         }
 
         // Optional date filter
-        if ($date !== "") {
+        if ($date !== '') {
             $sql .= " AND event_date = :date";
-            $params[":date"] = $date;
+            $params[':date'] = $date;
         }
 
         $stmt = $pdo->prepare($sql);
@@ -98,14 +96,14 @@ $callback = function ($msg) use ($pdo, $channel, $queueOut) {
         echo "[Events-DB] Found {$count} event(s).\n";
 
         $response = [
-            "ok" => true,
-            "events" => $events,
-            "event_count" => $count,
-            "original_frontend_request" => $data
+            'ok'                        => true,
+            'events'                    => $events,
+            'event_count'               => $count,
+            'original_frontend_request' => $data,
         ];
 
         $msgOut = new AMQPMessage(json_encode($response), [
-            'delivery_mode' => AMQPMessage::DELIVERY_MODE_PERSISTENT
+            'delivery_mode' => AMQPMessage::DELIVERY_MODE_PERSISTENT,
         ]);
 
         $channel->basic_publish($msgOut, '', $queueOut);
@@ -114,38 +112,39 @@ $callback = function ($msg) use ($pdo, $channel, $queueOut) {
         return;
     }
 
-
     // ============================================================
     // ACTION: CREATE EVENT
     // ============================================================
-    if ($action === "create_event") {
+    if ($action === 'create_event') {
 
         echo "[Events-DB] CREATE EVENT received.\n";
 
-        $sql = "INSERT INTO events (title, description, address, latitude, longitude, event_date)
-                VALUES (:title, :description, :address, :lat, :lng, :event_date)";
+        // NOTE: matches your table:
+        // id, title, description, address, event_date, source, created_at
+        $sql = "INSERT INTO events (title, description, address, event_date, source)
+                VALUES (:title, :description, :address, :event_date, :source)";
 
         $stmt = $pdo->prepare($sql);
         $stmt->execute([
-            ":title"       => $data["title"],
-            ":description" => $data["description"],
-            ":address"    => $data["address"],
-            ":lat"         => $data["latitude"],
-            ":lng"         => $data["longitude"],
-            ":event_date"  => $data["event_date"],
+            ':title'       => $data['title']       ?? '',
+            ':description' => $data['description'] ?? '',
+            ':address'     => $data['address']     ?? '',
+            ':event_date'  => $data['event_date']  ?? '',
+            // default to 'user' for manual / frontend-created events
+            ':source'      => $data['source']      ?? 'user',
         ]);
 
         $eventId = $pdo->lastInsertId();
         echo "[Events-DB] Event created with ID {$eventId}.\n";
 
         $response = [
-            "ok" => true,
-            "message" => "Event created successfully",
-            "event_id" => $eventId
+            'ok'       => true,
+            'message'  => 'Event created successfully',
+            'event_id' => $eventId,
         ];
 
         $msgOut = new AMQPMessage(json_encode($response), [
-            'delivery_mode' => AMQPMessage::DELIVERY_MODE_PERSISTENT
+            'delivery_mode' => AMQPMessage::DELIVERY_MODE_PERSISTENT,
         ]);
 
         $channel->basic_publish($msgOut, '', $queueOut);
@@ -154,13 +153,11 @@ $callback = function ($msg) use ($pdo, $channel, $queueOut) {
         return;
     }
 
-
     // ============================================================
     // UNKNOWN ACTION
     // ============================================================
     echo "[Events-DB] UNKNOWN ACTION RECEIVED: {$action}\n";
 };
-
 
 // ------------------------------------------------------------
 // START CONSUMING
