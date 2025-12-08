@@ -54,6 +54,34 @@ $callback = function ($msg) use ($pdo, $channel, $queueOut) {
     }
 
     $action = $data['action'] ?? '';
+    // ============================================================
+// ACTION: GET ALL EVENTS
+// ============================================================
+if ($action === 'get_all_events') {
+
+    echo "[Events-DB] GET ALL EVENTS request received.\n";
+
+    $sql = "SELECT * FROM events ORDER BY event_date ASC";
+    $stmt = $pdo->query($sql);
+    $events = $stmt->fetchAll();
+
+    $response = [
+        'ok'      => true,
+        'events'  => $events,
+        'count'   => count($events),
+        'message' => "All events returned"
+    ];
+
+    $msgOut = new AMQPMessage(json_encode($response), [
+        'delivery_mode' => AMQPMessage::DELIVERY_MODE_PERSISTENT,
+    ]);
+
+    $channel->basic_publish($msgOut, '', $queueOut);
+
+    echo "[Events-DB → Backend2] Sent " . count($events) . " events.\n";
+
+    return;
+}
 
     // ============================================================
     // ACTION: SEARCH EVENTS
