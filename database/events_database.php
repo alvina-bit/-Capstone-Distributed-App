@@ -48,71 +48,50 @@ $callback = function ($msg) use ($pdo, $channel, $queueOut) {
 
     $data = json_decode($msg->body, true);
 
-    if (!$data) {
+    if (!is_array($data)) {
         echo "[Events-DB] ERROR: Could not decode JSON.\n";
         return;
     }
 
     $action = $data['action'] ?? '';
-    // ============================================================
-// ACTION: GET ALL EVENTS
-// ============================================================
-if ($action === 'get_all_events') {
-
-    echo "[Events-DB] GET ALL EVENTS request received.\n";
-
-    $sql = "SELECT * FROM events ORDER BY event_date ASC";
-    $stmt = $pdo->query($sql);
-    $events = $stmt->fetchAll();
-
-    $response = [
-        'ok'      => true,
-        'events'  => $events,
-        'count'   => count($events),
-        'message' => "All events returned"
-    ];
-
-    $msgOut = new AMQPMessage(json_encode($response), [
-        'delivery_mode' => AMQPMessage::DELIVERY_MODE_PERSISTENT,
-    ]);
-
-    $channel->basic_publish($msgOut, '', $queueOut);
-
-    echo "[Events-DB → Backend2] Sent " . count($events) . " events.\n";
-
-    return;
-}
 
     // ============================================================
     // ACTION: SEARCH EVENTS
     // ============================================================
     if ($action === 'search_events') {
 
-        $query   = trim($data['query']   ?? '');
-        $address = trim($data['address'] ?? '');
-        $date    = trim($data['date']    ?? '');
+        $query      = trim($data['query']      ?? '');
+        $address    = trim($data['address']    ?? '');
+        $date       = trim($data['date']       ?? '');
+        $createdBy  = trim($data['created_by'] ?? '');
 
-        echo "[Events-DB] SEARCH: query='{$query}', address='{$address}', date='{$date}'\n";
+        echo "[Events-DB] SEARCH: query='{$query}', address='{$address}', date='{$date}', created_by='{$createdBy}'\n";
 
         $sql    = "SELECT * FROM events WHERE 1=1";
         $params = [];
 
-        // If query is ALL or empty → do not filter on query
+        // If query is ALL or empty → do not filter by text
         if ($query !== '' && $query !== 'ALL') {
             $sql .= " AND (title LIKE :q OR description LIKE :q)";
             $params[':q'] = "%{$query}%";
         }
 
-        // Address filter (if provided and not ALL)
+        // Optional address filter
         if ($address !== '' && $address !== 'ALL') {
             $sql .= " AND address LIKE :address";
             $params[':address'] = "%{$address}%";
         }
 
-        // Optional date filter
+        // Optional exact date filter
         if ($date !== '') {
             $sql .= " AND event_date = :date";
             $params[':date'] = $date;
+        }
+
+        // Optional created_by filter
+        if ($createdBy !== '' && $createdBy !== 'ALL') {
+            $sql .= " AND created_by = :created_by";
+            $params[':created_by'] = $createdBy;
         }
 
         $stmt = $pdo->prepare($sql);
@@ -141,25 +120,68 @@ if ($action === 'get_all_events') {
     }
 
     // ============================================================
+    // ACTION: GET ALL EVENTS
+    // ============================================================
+    if ($action === 'get_all_events') {
+
+        echo "[Events-DB] GET ALL EVENTS request received.\n";
+
+        $sql    = "SELECT * FROM events ORDER BY event_date ASC";
+        $stmt   = $pdo->query($sql);
+        $events = $stmt->fetchAll();
+        $count  = count($events);
+
+        $response = [
+            'ok'      => true,
+            'events'  => $events,
+            'count'   => $count,
+            'message' => 'All events returned',
+        ];
+
+        $msgOut = new AMQPMessage(json_encode($response), [
+            'delivery_mode' => AMQPMessage::DELIVERY_MODE_PERSISTENT,
+        ]);
+
+        $channel->basic_publish($msgOut, '', $queueOut);
+        echo "[Events-DB → Backend2] Sent {$count} events.\n";
+
+        return;
+    }
+
+    // ============================================================
     // ACTION: CREATE EVENT
+    //   Table schema (current):
+    //   id INT AUTO_INCREMENT PRIMARY KEY,
+    //   title VARCHAR(255),
+    //   description TEXT,
+    //   address VARCHAR(255),
+    //   event_date DATE,
+    //   source ENUM('user', 'serpapi') DEFAULT 'serpapi',
+    //   created_by VARCHAR(50),
+    //   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
     // ============================================================
     if ($action === 'create_event') {
 
         echo "[Events-DB] CREATE EVENT received.\n";
 
-        // NOTE: matches your table:
-        // id, title, description, address, event_date, source, created_at
-        $sql = "INSERT INTO events (title, description, address, event_date, source)
-                VALUES (:title, :description, :address, :event_date, :source)";
+        $title       = $data['title']       ?? '';
+        $description = $data['description'] ?? '';
+        $address     = $data['address']     ?? '';
+        $eventDate   = $data['event_date']  ?? '';
+        $source      = $data['source']      ?? 'user';
+        $createdBy   = $data['created_by']  ?? 'system';
+
+        $sql = "INSERT INTO events (title, description, address, event_date, source, created_by)
+                VALUES (:title, :description, :address, :event_date, :source, :created_by)";
 
         $stmt = $pdo->prepare($sql);
         $stmt->execute([
-            ':title'       => $data['title']       ?? '',
-            ':description' => $data['description'] ?? '',
-            ':address'     => $data['address']     ?? '',
-            ':event_date'  => $data['event_date']  ?? '',
-            // default to 'user' for manual / frontend-created events
-            ':source'      => $data['source']      ?? 'user',
+            ':title'       => $title,
+            ':description' => $description,
+            ':address'     => $address,
+            ':event_date'  => $eventDate,
+            ':source'      => $source,
+            ':created_by'  => $createdBy,
         ]);
 
         $eventId = $pdo->lastInsertId();
