@@ -1,4 +1,4 @@
-<?php
+<?php 
 session_start();
 $events = $_SESSION['events_results'] ?? [];
 ?>
@@ -44,19 +44,10 @@ h1 {
     transform: scale(1.02);
 }
 
-.event-title {
-    font-size: 1.4rem;
-    font-weight: bold;
-    color: #ff66cc;
-    margin-bottom: 6px;
-}
+.event-title { font-size: 1.4rem; font-weight: bold; color: #ff66cc; }
+.event-meta { margin-top: 4px; color: #ddd; }
 
-.event-meta {
-    margin-top: 4px;
-    color: #ddd;
-}
-
-/* MODAL POPUP */
+/* MODAL */
 .modal-bg {
     display: none;
     position: fixed;
@@ -76,12 +67,6 @@ h1 {
     border-radius: 12px;
     border: 2px solid #ff0066;
     box-shadow: 0 0 35px rgba(255,0,102,0.5);
-    animation: pop 0.25s ease-out;
-}
-
-@keyframes pop {
-    from { transform: scale(0.8); opacity: 0; }
-    to { transform: scale(1); opacity: 1; }
 }
 
 .modal-close {
@@ -94,15 +79,16 @@ h1 {
     float: right;
 }
 
-.modal-title {
-    font-size: 1.6rem;
-    color: #ff66cc;
-    margin-bottom: 10px;
-}
+.modal-title { font-size: 1.6rem; color: #ff66cc; }
+.modal-text { color: #ddd; margin: 8px 0; }
 
-.modal-text {
-    color: #ddd;
-    margin: 8px 0;
+.rsvp-button {
+    background: #ff0084;
+    color: white;
+    padding: 10px 18px;
+    border-radius: 8px;
+    width: 100%;
+    cursor: pointer;
 }
 
 #map { 
@@ -111,7 +97,6 @@ h1 {
     margin-top: 25px;
     border-radius: 12px;
     overflow: hidden;
-    box-shadow: 0 0 20px rgba(255,0,102,0.3);
 }
 </style>
 </head>
@@ -128,75 +113,85 @@ h1 {
         <p style="text-align:center; color:#aaa;">No events found.</p>
     <?php endif; ?>
 
-    <?php foreach ($events as $index => $e): 
-        $title = htmlspecialchars($e["title"] ?? "Untitled Event");
-        $date  = htmlspecialchars($e["event_date"] ?? "No Date");
-        $addr  = htmlspecialchars($e["address"] ?? "No Address");
-	$src = htmlspecialchars(
-        !empty($e["created_by"]) ? $e["created_by"] : ($e["source"] ?? "user")
-    );
-
-        $desc  = htmlspecialchars($e["description"] ?? "No description available.");
+    <?php foreach ($events as $e): 
+        $title = htmlspecialchars($e["title"]);
+        $date  = htmlspecialchars($e["event_date"]);
+        $addr  = htmlspecialchars($e["address"]);
+        $src   = htmlspecialchars($e["source"] ?? "user");
+	$src = htmlspecialchars(!empty($e["created_by"]) ? $e["created_by"] : ($e["source"] ?? "user"));
+        $desc  = htmlspecialchars($e["description"]);
+        $age   = htmlspecialchars($e["age_restriction"] ?? "All");
+        $id    = $e["id"];
     ?>
-        <div class="event-card"
-             onclick='openModal(<?= json_encode([
-                 "title" => $title,
-                 "date" => $date,
-                 "address" => $addr,
-                 "source" => $src,
-                 "description" => $desc
-             ]) ?>)'>
-            <div class="event-title"><?= $title ?></div>
-            <div class="event-meta">📅 Date: <?= $date ?></div>
-            <div class="event-meta">📍 Address: <?= $addr ?></div>
-            <div class="event-meta">🗂 Source: <?= $src ?></div>
-        </div>
+    <div class="event-card"
+         onclick='openModal(<?= json_encode([
+             "id" => $id,
+             "title" => $title,
+             "date" => $date,
+             "address" => $addr,
+             "source" => $src,
+             "description" => $desc,
+             "age_restriction" => $age
+         ]) ?>)'>
+        <div class="event-title"><?= $title ?></div>
+        <div class="event-meta">📅 <?= $date ?></div>
+        <div class="event-meta">📍 <?= $addr ?></div>
+        <div class="event-meta">🔞 Age: <?= $age ?></div>
+	<div class="event-meta">🗂 Source: <?= $src ?></div>
+    </div>
     <?php endforeach; ?>
 
-    <h1 style="margin-top:40px;">Map</h1>
+    <h1>Map</h1>
     <div id="map"></div>
 
 </div>
 
-<!-- MODAL STRUCTURE -->
+<!-- MODAL -->
 <div class="modal-bg" id="modal">
     <div class="modal-box">
         <button class="modal-close" onclick="closeModal()">Close</button>
-        
-        <div id="modal-content">
-            <!-- Filled by JS -->
-        </div>
+        <div id="modal-content"></div>
     </div>
 </div>
 
 <script>
-// Show popup modal with event details
 function openModal(data) {
+    const mapsLink = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(data.address)}`;
+
     document.getElementById("modal-content").innerHTML = `
         <div class="modal-title">${data.title}</div>
         <div class="modal-text"><strong>Date:</strong> ${data.date}</div>
         <div class="modal-text"><strong>Address:</strong> ${data.address}</div>
-        <div class="modal-text"><strong>Source:</strong> ${data.source}</div>
+        <div class="modal-text"><strong>Age Restriction:</strong> ${data.age_restriction}</div>
         <div class="modal-text"><strong>Description:</strong><br>${data.description}</div>
+        <br>
+        <a href="${mapsLink}" target="_blank" style="color:#66aaff; text-decoration:underline;">
+            View on Google Maps
+        </a>
+        <br><br>
+
+        <form action="rsvp_action.php" method="POST">
+            <input type="hidden" name="event_id" value="${data.id}">
+            <input type="hidden" name="required_age" value="${data.age_restriction}">
+            <button type="submit" class="rsvp-button">RSVP</button>
+        </form>
     `;
+
     document.getElementById("modal").style.display = "flex";
 }
 
-// Close modal
 function closeModal() {
     document.getElementById("modal").style.display = "none";
 }
 </script>
+
 
 <script>
 const events = <?= json_encode($events) ?>;
 
 const neonStyle = [
     { elementType: "geometry", stylers: [{ color: "#1d0029" }] },
-    { elementType: "labels.text.fill", stylers: [{ color: "#ffffff" }] },
-    { elementType: "labels.text.stroke", stylers: [{ color: "#000000" }] },
-    { featureType: "road", elementType: "geometry", stylers: [{ color: "#ff0066" }] },
-    { featureType: "water", elementType: "geometry", stylers: [{ color: "#240035" }] }
+    { featureType: "road", elementType: "geometry", stylers: [{ color: "#ff0066" }] }
 ];
 
 function initMap() {
@@ -207,38 +202,44 @@ function initMap() {
         styles: neonStyle
     });
 
-    const yellowPin = "http://maps.google.com/mapfiles/ms/icons/yellow-dot.png";
     const infoWindow = new google.maps.InfoWindow();
 
     events.forEach(ev => {
         if (!ev.address) return;
 
         geocoder.geocode({ address: ev.address }, (results, status) => {
-            if (status === "OK" && results[0]) {
-                const marker = new google.maps.Marker({
-                    map,
-                    position: results[0].geometry.location,
-                    icon: yellowPin,
-                    title: ev.title
-                });
+            if (status !== "OK" || !results[0]) return;
 
-                marker.addListener("click", () => {
-                    infoWindow.setContent(`
-                        <div style="color:black;">
-                            <strong>${ev.title}</strong><br>
-                            📅 ${ev.event_date}<br>
-                            📍 ${ev.address}<br>
-                            📝 ${ev.description ?? "No description"}
-                        </div>
-                    `);
-                    infoWindow.open(map, marker);
-                });
-            }
+            const marker = new google.maps.Marker({
+                map,
+                position: results[0].geometry.location,
+		icon: "http://maps.google.com/mapfiles/ms/icons/yellow-dot.png",
+                title: ev.title
+            });
+
+            const mapsLink = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(ev.address)}`;
+
+            marker.addListener("click", () => {
+                infoWindow.setContent(`
+                    <div style="color:black;">
+                        <strong>${ev.title}</strong><br>
+                        📅 ${ev.event_date}<br>
+                        📍 ${ev.address}<br>
+                        🔞 ${ev.age_restriction}<br><br>
+			<strong>Description:</strong><br>
+            ${ev.description || "No description available."}<br><br>
+
+                        <a href="${mapsLink}" target="_blank">View on Google Maps</a>
+                    </div>
+                `);
+                infoWindow.open(map, marker);
+            });
         });
     });
 }
 </script>
 
+<!-- ⭐ YOUR GOOGLE MAPS KEY INSERTED HERE -->
 <script async src="https://maps.googleapis.com/maps/api/js?key=AIzaSyDutU8isxYfb7dg0HHdZ2j5frUAT7KqZLQ&callback=initMap"></script>
 
 </body>

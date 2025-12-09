@@ -1,27 +1,20 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="UTF-8">
-  <title>Ratings - WTF: Where’s The Function</title>
-  <link rel="stylesheet" href="style.css">
-  <style>
-    body { background: linear-gradient(135deg, #1a1a1a, #2a002a); color: #fff; font-family: 'Segoe UI', Arial, sans-serif; text-align: center; }
-    .hero { margin-top: 10%; }
-    h1 { color: #ff66cc; font-size: 2.5em; margin-bottom: 0.5em; }
-    p { font-size: 1.2em; color: #ccc; }
-    .btn { display: inline-block; margin-top: 2rem; padding: 12px 25px; background: #ff66cc; color: white; border-radius: 8px; text-decoration: none; transition: 0.3s; }
-    .btn:hover { background: #ff3385; }
-  </style>
-</head>
-<body>
-<?php include 'nav.php'; ?>
+<?php
+session_start();
 
-<section class="hero">
-  <h1>Ratings & Reviews</h1>
-  <p>Rate and review the best events in town!</p>
-  <p>This page will soon show your rated events and popular nightlife hotspots.</p>
-  <a href="landing.php" class="btn">Back to Home</a>
-</section>
+if (!isset($_SESSION["user_id"])) {
+    header("Location: login.php");
+    exit;
+}
 
-</body>
-</html>
+require_once "rpc_send.php";
+
+$message = [
+    "action"  => "get_user_ratings",
+    "user_id" => $_SESSION["user_id"]
+];
+
+send_to_queue("Ratings_frontend_to_backend_q5", $message);
+
+// go wait for the response
+header("Location: rmq_web_consumer.php?queue=Ratings_backend_to_frontend_q5");
+exit;

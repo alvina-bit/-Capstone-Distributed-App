@@ -18,8 +18,9 @@ $username = $logged_in
     <ul class="nav-links">
         <?php if ($logged_in): ?>
             <li><a href="dashboard.php">Dashboard</a></li>
-            <li><a href="rsvp.php">RSVP</a></li>
+      
             <li><a href="ratings.php">Ratings</a></li>
+
 	  
            <!-- ⭐ Create Event -->
            <li><a href="create_event.php">Create Event</a></li>

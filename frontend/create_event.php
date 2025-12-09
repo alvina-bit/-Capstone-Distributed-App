@@ -30,7 +30,7 @@ if (!isset($_SESSION['user_email'])) {
             box-shadow: 0 0 25px rgba(255,0,102,0.4);
         }
 
-        input, textarea {
+        input, textarea, select {
             width: 100%;
             padding: 10px;
             margin: 8px 0;
@@ -55,7 +55,6 @@ if (!isset($_SESSION['user_email'])) {
             background: #ff3385;
         }
 
-        /* ⭐ SUCCESS MESSAGE THEMED FOR YOUR SITE */
         .success-box {
             background: rgba(255, 0, 102, 0.25);
             padding: 15px;
@@ -67,12 +66,6 @@ if (!isset($_SESSION['user_email'])) {
             border: 1px solid #ff0066;
             box-shadow: 0 0 15px rgba(255, 0, 102, 0.7);
             font-size: 18px;
-            animation: fadeIn 0.5s ease-in-out;
-        }
-
-        @keyframes fadeIn {
-            from { opacity: 0; transform: translateY(-10px); }
-            to { opacity: 1; transform: translateY(0); }
         }
     </style>
 </head>
@@ -83,15 +76,14 @@ if (!isset($_SESSION['user_email'])) {
 <div class="wrap">
     <h2>Create an Event</h2>
 
-    <!-- ⭐ SHOW SUCCESS MESSAGE -->
-    <?php if (isset($_SESSION['event_message'])): ?>
+    <?php if (isset($_SESSION['event_success'])): ?>
         <div class="success-box">
-            <?= htmlspecialchars($_SESSION['event_message']); ?>
+            <?= htmlspecialchars($_SESSION['event_success']); ?>
         </div>
-        <?php unset($_SESSION['event_message']); ?>
+        <?php unset($_SESSION['event_success']); ?>
     <?php endif; ?>
 
-    <form action="create_event_api.php" method="POST">
+    <form action="create_event_action.php" method="POST">
 
         <label>Event Title</label>
         <input type="text" name="title" required>
@@ -104,6 +96,14 @@ if (!isset($_SESSION['user_email'])) {
 
         <label>Date</label>
         <input type="date" name="event_date" required>
+
+        <!-- ⭐ NEW AGE RESTRICTION FIELD -->
+        <label>Age Restriction</label>
+        <select name="age_restriction" required>
+            <option value="All">All Ages</option>
+            <option value="18+">18+</option>
+            <option value="21+">21+</option>
+        </select>
 
         <button type="submit">Create Event</button>
     </form>
