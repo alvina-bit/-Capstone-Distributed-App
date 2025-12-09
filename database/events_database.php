@@ -60,12 +60,14 @@ $callback = function ($msg) use ($pdo, $channel, $queueOut) {
     // ============================================================
     if ($action === 'search_events') {
 
-        $query      = trim($data['query']      ?? '');
-        $address    = trim($data['address']    ?? '');
-        $date       = trim($data['date']       ?? '');
-        $createdBy  = trim($data['created_by'] ?? '');
+        $query          = trim($data['query']          ?? '');
+        $address        = trim($data['address']        ?? '');
+        $date           = trim($data['date']           ?? '');
+        $createdBy      = trim($data['created_by']     ?? '');
+        // NEW: optional age restriction filter
+        $ageRestriction = trim($data['age_restriction'] ?? '');
 
-        echo "[Events-DB] SEARCH: query='{$query}', address='{$address}', date='{$date}', created_by='{$createdBy}'\n";
+        echo "[Events-DB] SEARCH: query='{$query}', address='{$address}', date='{$date}', created_by='{$createdBy}', age_restriction='{$ageRestriction}'\n";
 
         $sql    = "SELECT * FROM events WHERE 1=1";
         $params = [];
@@ -88,14 +90,21 @@ $callback = function ($msg) use ($pdo, $channel, $queueOut) {
             $params[':date'] = $date;
         }
 
-        // --------------------------------------------------------
-        // FIX APPLIED HERE: Ignore "unknown" created_by
-        // --------------------------------------------------------
+        // Ignore "unknown" created_by
         if ($createdBy !== '' && $createdBy !== 'ALL' && $createdBy !== 'unknown') {
             $sql .= " AND created_by = :created_by";
             $params[':created_by'] = $createdBy;
         }
-        // --------------------------------------------------------
+
+        // NEW: optional age restriction filter
+        // Expecting one of: 'All', '18+', '21+' (anything else gets ignored)
+        if ($ageRestriction !== '' && $ageRestriction !== 'ALL') {
+            $allowed = ['All', '18+', '21+'];
+            if (in_array($ageRestriction, $allowed, true)) {
+                $sql .= " AND age_restriction = :age_restriction";
+                $params[':age_restriction'] = $ageRestriction;
+            }
+        }
 
         $stmt = $pdo->prepare($sql);
         $stmt->execute($params);
@@ -165,26 +174,35 @@ $callback = function ($msg) use ($pdo, $channel, $queueOut) {
         $source      = $data['source']      ?? 'user';
         $createdBy   = $data['created_by']  ?? 'system';
 
-        $sql = "INSERT INTO events (title, description, address, event_date, source, created_by)
-                VALUES (:title, :description, :address, :event_date, :source, :created_by)";
+        // NEW: age_restriction handling
+        $ageRestriction = $data['age_restriction'] ?? 'All';
+        $allowedAges    = ['All', '18+', '21+'];
+        if (!in_array($ageRestriction, $allowedAges, true)) {
+            $ageRestriction = 'All'; // fallback to safe default
+        }
+
+        $sql = "INSERT INTO events (title, description, address, event_date, age_restriction, source, created_by)
+                VALUES (:title, :description, :address, :event_date, :age_restriction, :source, :created_by)";
 
         $stmt = $pdo->prepare($sql);
         $stmt->execute([
-            ':title'       => $title,
-            ':description' => $description,
-            ':address'     => $address,
-            ':event_date'  => $eventDate,
-            ':source'      => $source,
-            ':created_by'  => $createdBy,
+            ':title'          => $title,
+            ':description'    => $description,
+            ':address'        => $address,
+            ':event_date'     => $eventDate,
+            ':age_restriction'=> $ageRestriction,
+            ':source'         => $source,
+            ':created_by'     => $createdBy,
         ]);
 
         $eventId = $pdo->lastInsertId();
-        echo "[Events-DB] Event created with ID {$eventId}.\n";
+        echo "[Events-DB] Event created with ID {$eventId} (age_restriction={$ageRestriction}).\n";
 
         $response = [
-            'ok'       => true,
-            'message'  => 'Event created successfully',
-            'event_id' => $eventId,
+            'ok'             => true,
+            'message'        => 'Event created successfully',
+            'event_id'       => $eventId,
+            'age_restriction'=> $ageRestriction,
         ];
 
         $msgOut = new AMQPMessage(json_encode($response), [
