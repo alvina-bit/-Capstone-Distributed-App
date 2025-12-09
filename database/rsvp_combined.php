@@ -23,7 +23,6 @@ const RSVP_QUEUE_OUT = 'RSVP_database_to_backend_q5';
 // -----------------------------------------------------------------------------
 function get_pdo(): PDO
 {
-    // Adjust credentials to match your actual setup
     $dsn  = 'mysql:host=127.0.0.1;port=3306;dbname=wtf_app;charset=utf8mb4';
     $user = 'wtf_user';
     $pass = 'wtf_pass';
@@ -39,8 +38,6 @@ function get_pdo(): PDO
 // -----------------------------------------------------------------------------
 function get_rabbit_channel(): array
 {
-    // create_rabbit_connection() and declare_quorum_queue()
-    // are assumed to be defined in connection.php (same as your other files).
     $connection = create_rabbit_connection();
     $channel    = $connection->channel();
 
@@ -74,7 +71,9 @@ function run_rsvp_consumer(): void
     }
 
     $callback = function ($msg) use ($pdo, $channel) {
-        echo "[RSVP-DB] Received message: {$msg->body}\n";
+        // ---- RAW MESSAGE BODY ----
+        echo "[RSVP-DB] RAW MESSAGE BODY:\n";
+        echo $msg->body . "\n";
 
         $data = json_decode($msg->body, true);
         if (!is_array($data)) {
@@ -86,12 +85,15 @@ function run_rsvp_consumer(): void
             return;
         }
 
+        // ---- DECODED DATA ----
+        echo "[RSVP-DB] DECODED DATA:\n";
+        print_r($data);
+
         $action = $data['action'] ?? '';
 
         // ======================================================
         // ACTION: rsvp_event  (insert/update event_rsvps row)
-        // with age restriction check based on events.age_restriction
-        // and login_info.dob
+        // with age restriction check
         // ======================================================
         if ($action === 'rsvp_event') {
             $eventId = isset($data['event_id']) ? (int) $data['event_id'] : 0;
@@ -189,12 +191,12 @@ function run_rsvp_consumer(): void
                 ]);
 
                 $resp = [
-                    'ok'             => true,
-                    'action'         => 'rsvp_event',
-                    'event_id'       => $eventId,
-                    'user_id'        => $userId,
-                    'age_restriction'=> $ageRestriction,
-                    'message'        => 'RSVP stored successfully',
+                    'ok'              => true,
+                    'action'          => 'rsvp_event',
+                    'event_id'        => $eventId,
+                    'user_id'         => $userId,
+                    'age_restriction' => $ageRestriction,
+                    'message'         => 'RSVP stored successfully',
                 ];
             } catch (PDOException $e) {
                 $resp = [
@@ -203,6 +205,10 @@ function run_rsvp_consumer(): void
                     'detail'=> $e->getMessage(),
                 ];
             }
+
+            // ---- RAW RESPONSE OUT ----
+            echo "[RSVP-DB] RAW RESPONSE OUT:\n";
+            echo json_encode($resp) . "\n";
 
             send_rsvp_response($channel, $resp);
             return;
@@ -213,6 +219,10 @@ function run_rsvp_consumer(): void
             'ok'    => false,
             'error' => 'Unknown action: ' . $action,
         ];
+
+        echo "[RSVP-DB] RAW RESPONSE OUT (UNKNOWN ACTION):\n";
+        echo json_encode($resp) . "\n";
+
         send_rsvp_response($channel, $resp);
     };
 
@@ -260,8 +270,13 @@ function send_rsvp_event(int $eventId, int $userId): ?array
         'user_id'  => $userId,
     ];
 
+    // ---- RAW REQUEST PAYLOAD ----
+    $rawPayload = json_encode($payload);
+    echo "[RSVP-PRODUCER] RAW REQUEST PAYLOAD:\n";
+    echo $rawPayload . "\n";
+
     $msg = new AMQPMessage(
-        json_encode($payload),
+        $rawPayload,
         ['delivery_mode' => AMQPMessage::DELIVERY_MODE_PERSISTENT]
     );
 
@@ -274,7 +289,10 @@ function send_rsvp_event(int $eventId, int $userId): ?array
     $consumerTag = 'rsvp_producer_' . uniqid('', true);
 
     $callback = function ($msg) use (&$response) {
-        echo "[RSVP-PRODUCER] Received response: {$msg->body}\n";
+        // RAW response body
+        echo "[RSVP-PRODUCER] RAW RESPONSE BODY:\n";
+        echo $msg->body . "\n";
+
         $response = json_decode($msg->body, true);
     };
 
@@ -308,6 +326,10 @@ function send_rsvp_event(int $eventId, int $userId): ?array
 
     $channel->close();
     $connection->close();
+
+    // For CLI debug, also dump decoded response
+    echo "[RSVP-PRODUCER] DECODED RESPONSE:\n";
+    var_dump($response);
 
     return $response;
 }
