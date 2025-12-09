@@ -46,12 +46,20 @@ echo "[Events-DB] Listening on {$queueIn} ...\n";
 // ------------------------------------------------------------
 $callback = function ($msg) use ($pdo, $channel, $queueOut) {
 
+    // ---- RAW MESSAGE BODY (exact data received from RabbitMQ) ----
+    echo "[Events-DB] RAW MESSAGE BODY:\n";
+    echo $msg->body . "\n";
+
     $data = json_decode($msg->body, true);
 
     if (!is_array($data)) {
         echo "[Events-DB] ERROR: Could not decode JSON.\n";
         return;
     }
+
+    // ---- DECODED ARRAY (for clarity) ----
+    echo "[Events-DB] DECODED DATA:\n";
+    print_r($data);
 
     $action = $data['action'] ?? '';
 
@@ -64,7 +72,7 @@ $callback = function ($msg) use ($pdo, $channel, $queueOut) {
         $address        = trim($data['address']        ?? '');
         $date           = trim($data['date']           ?? '');
         $createdBy      = trim($data['created_by']     ?? '');
-        // NEW: optional age restriction filter
+        // Optional age restriction filter
         $ageRestriction = trim($data['age_restriction'] ?? '');
 
         echo "[Events-DB] SEARCH: query='{$query}', address='{$address}', date='{$date}', created_by='{$createdBy}', age_restriction='{$ageRestriction}'\n";
@@ -96,8 +104,7 @@ $callback = function ($msg) use ($pdo, $channel, $queueOut) {
             $params[':created_by'] = $createdBy;
         }
 
-        // NEW: optional age restriction filter
-        // Expecting one of: 'All', '18+', '21+' (anything else gets ignored)
+        // Optional age restriction filter
         if ($ageRestriction !== '' && $ageRestriction !== 'ALL') {
             $allowed = ['All', '18+', '21+'];
             if (in_array($ageRestriction, $allowed, true)) {
@@ -120,6 +127,10 @@ $callback = function ($msg) use ($pdo, $channel, $queueOut) {
             'event_count'               => $count,
             'original_frontend_request' => $data,
         ];
+
+        // ---- RAW RESPONSE BEING SENT ----
+        echo "[Events-DB] RAW RESPONSE OUT:\n";
+        echo json_encode($response) . "\n";
 
         $msgOut = new AMQPMessage(json_encode($response), [
             'delivery_mode' => AMQPMessage::DELIVERY_MODE_PERSISTENT,
@@ -150,6 +161,9 @@ $callback = function ($msg) use ($pdo, $channel, $queueOut) {
             'message' => 'All events returned',
         ];
 
+        echo "[Events-DB] RAW RESPONSE OUT:\n";
+        echo json_encode($response) . "\n";
+
         $msgOut = new AMQPMessage(json_encode($response), [
             'delivery_mode' => AMQPMessage::DELIVERY_MODE_PERSISTENT,
         ]);
@@ -174,11 +188,11 @@ $callback = function ($msg) use ($pdo, $channel, $queueOut) {
         $source      = $data['source']      ?? 'user';
         $createdBy   = $data['created_by']  ?? 'system';
 
-        // NEW: age_restriction handling
+        // age_restriction handling
         $ageRestriction = $data['age_restriction'] ?? 'All';
         $allowedAges    = ['All', '18+', '21+'];
         if (!in_array($ageRestriction, $allowedAges, true)) {
-            $ageRestriction = 'All'; // fallback to safe default
+            $ageRestriction = 'All'; // fallback
         }
 
         $sql = "INSERT INTO events (title, description, address, event_date, age_restriction, source, created_by)
@@ -186,24 +200,27 @@ $callback = function ($msg) use ($pdo, $channel, $queueOut) {
 
         $stmt = $pdo->prepare($sql);
         $stmt->execute([
-            ':title'          => $title,
-            ':description'    => $description,
-            ':address'        => $address,
-            ':event_date'     => $eventDate,
-            ':age_restriction'=> $ageRestriction,
-            ':source'         => $source,
-            ':created_by'     => $createdBy,
+            ':title'           => $title,
+            ':description'     => $description,
+            ':address'         => $address,
+            ':event_date'      => $eventDate,
+            ':age_restriction' => $ageRestriction,
+            ':source'          => $source,
+            ':created_by'      => $createdBy,
         ]);
 
         $eventId = $pdo->lastInsertId();
         echo "[Events-DB] Event created with ID {$eventId} (age_restriction={$ageRestriction}).\n";
 
         $response = [
-            'ok'             => true,
-            'message'        => 'Event created successfully',
-            'event_id'       => $eventId,
-            'age_restriction'=> $ageRestriction,
+            'ok'              => true,
+            'message'         => 'Event created successfully',
+            'event_id'        => $eventId,
+            'age_restriction' => $ageRestriction,
         ];
+
+        echo "[Events-DB] RAW RESPONSE OUT:\n";
+        echo json_encode($response) . "\n";
 
         $msgOut = new AMQPMessage(json_encode($response), [
             'delivery_mode' => AMQPMessage::DELIVERY_MODE_PERSISTENT,
