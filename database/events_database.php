@@ -1,4 +1,4 @@
-<?php
+<?php 
 
 require_once __DIR__ . '/../vendor/autoload.php';
 require_once __DIR__ . '/connection.php';
@@ -17,8 +17,9 @@ try {
         PDO::ATTR_ERRMODE            => PDO::ERRMODE_EXCEPTION,
         PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
     ]);
+    echo "[Events-DB] Connected to MySQL\n";
 } catch (PDOException $e) {
-    die("MySQL connection failed: " . $e->getMessage() . "\n");
+    die("[Events-DB] MySQL connection failed: " . $e->getMessage() . "\n");
 }
 
 // ------------------------------------------------------------
@@ -27,8 +28,9 @@ try {
 try {
     $connection = create_rabbit_connection();
     $channel    = $connection->channel();
+    echo "[Events-DB] Connected to RabbitMQ\n";
 } catch (Exception $e) {
-    die("RabbitMQ connection failed: " . $e->getMessage() . "\n");
+    die("[Events-DB] RabbitMQ connection failed: " . $e->getMessage() . "\n");
 }
 
 $queueIn  = 'Events_backend_to_database_q5';
@@ -37,24 +39,19 @@ $queueOut = 'Events_database_to_backend_q5';
 declare_quorum_queue($channel, $queueIn);
 declare_quorum_queue($channel, $queueOut);
 
+echo "[Events-DB] Listening on {$queueIn} ...\n";
+
 // ------------------------------------------------------------
 // MAIN CALLBACK
 // ------------------------------------------------------------
 $callback = function ($msg) use ($pdo, $channel, $queueOut) {
 
-    // Decode the raw body
     $data = json_decode($msg->body, true);
+
     if (!is_array($data)) {
+        echo "[Events-DB] ERROR: Could not decode JSON.\n";
         return;
     }
-
-    // OPTION 1: Strip out external_events completely so DB code + logs never see it
-    if (isset($data['external_events'])) {
-        unset($data['external_events']);
-    }
-
-    // Log ONLY the trimmed message (no external_events spam)
-    echo "[IN ] " . json_encode($data) . "\n";
 
     $action = $data['action'] ?? '';
 
@@ -67,36 +64,40 @@ $callback = function ($msg) use ($pdo, $channel, $queueOut) {
         $address        = trim($data['address']        ?? '');
         $date           = trim($data['date']           ?? '');
         $createdBy      = trim($data['created_by']     ?? '');
+        // NEW: optional age restriction filter
         $ageRestriction = trim($data['age_restriction'] ?? '');
+
+        echo "[Events-DB] SEARCH: query='{$query}', address='{$address}', date='{$date}', created_by='{$createdBy}', age_restriction='{$ageRestriction}'\n";
 
         $sql    = "SELECT * FROM events WHERE 1=1";
         $params = [];
 
-        // Text query
+        // If query is ALL or empty → do not filter by text
         if ($query !== '' && $query !== 'ALL') {
             $sql .= " AND (title LIKE :q OR description LIKE :q)";
             $params[':q'] = "%{$query}%";
         }
 
-        // Address filter
+        // Optional address filter
         if ($address !== '' && $address !== 'ALL') {
             $sql .= " AND address LIKE :address";
             $params[':address'] = "%{$address}%";
         }
 
-        // Exact date filter
+        // Optional exact date filter
         if ($date !== '') {
             $sql .= " AND event_date = :date";
             $params[':date'] = $date;
         }
 
-        // created_by filter (ignore 'unknown')
+        // Ignore "unknown" created_by
         if ($createdBy !== '' && $createdBy !== 'ALL' && $createdBy !== 'unknown') {
             $sql .= " AND created_by = :created_by";
             $params[':created_by'] = $createdBy;
         }
 
-        // age_restriction filter
+        // NEW: optional age restriction filter
+        // Expecting one of: 'All', '18+', '21+' (anything else gets ignored)
         if ($ageRestriction !== '' && $ageRestriction !== 'ALL') {
             $allowed = ['All', '18+', '21+'];
             if (in_array($ageRestriction, $allowed, true)) {
@@ -109,21 +110,23 @@ $callback = function ($msg) use ($pdo, $channel, $queueOut) {
         $stmt->execute($params);
 
         $events = $stmt->fetchAll();
+        $count  = count($events);
+
+        echo "[Events-DB] Found {$count} event(s).\n";
 
         $response = [
-            'ok'     => true,
-            'events' => $events,
+            'ok'                        => true,
+            'events'                    => $events,
+            'event_count'               => $count,
+            'original_frontend_request' => $data,
         ];
 
-        $raw = json_encode($response);
-
-        // RAW MESSAGE SENT BACK (trimmed)
-        echo "[OUT] " . $raw . "\n";
-
-        $msgOut = new AMQPMessage($raw, [
+        $msgOut = new AMQPMessage(json_encode($response), [
             'delivery_mode' => AMQPMessage::DELIVERY_MODE_PERSISTENT,
         ]);
+
         $channel->basic_publish($msgOut, '', $queueOut);
+        echo "[Events-DB → Backend2] Sent {$count} results.\n";
 
         return;
     }
@@ -133,23 +136,26 @@ $callback = function ($msg) use ($pdo, $channel, $queueOut) {
     // ============================================================
     if ($action === 'get_all_events') {
 
+        echo "[Events-DB] GET ALL EVENTS request received.\n";
+
         $sql    = "SELECT * FROM events ORDER BY event_date ASC";
         $stmt   = $pdo->query($sql);
         $events = $stmt->fetchAll();
+        $count  = count($events);
 
         $response = [
-            'ok'     => true,
-            'events' => $events,
+            'ok'      => true,
+            'events'  => $events,
+            'count'   => $count,
+            'message' => 'All events returned',
         ];
 
-        $raw = json_encode($response);
-
-        echo "[OUT] " . $raw . "\n";
-
-        $msgOut = new AMQPMessage($raw, [
+        $msgOut = new AMQPMessage(json_encode($response), [
             'delivery_mode' => AMQPMessage::DELIVERY_MODE_PERSISTENT,
         ]);
+
         $channel->basic_publish($msgOut, '', $queueOut);
+        echo "[Events-DB → Backend2] Sent {$count} events.\n";
 
         return;
     }
@@ -159,18 +165,20 @@ $callback = function ($msg) use ($pdo, $channel, $queueOut) {
     // ============================================================
     if ($action === 'create_event') {
 
+        echo "[Events-DB] CREATE EVENT received.\n";
+
         $title       = $data['title']       ?? '';
         $description = $data['description'] ?? '';
         $address     = $data['address']     ?? '';
-        $eventDate   = $data['event_date']  ?? null;
+        $eventDate   = $data['event_date']  ?? '';
         $source      = $data['source']      ?? 'user';
         $createdBy   = $data['created_by']  ?? 'system';
 
-        // age_restriction handling
+        // NEW: age_restriction handling
         $ageRestriction = $data['age_restriction'] ?? 'All';
         $allowedAges    = ['All', '18+', '21+'];
         if (!in_array($ageRestriction, $allowedAges, true)) {
-            $ageRestriction = 'All';
+            $ageRestriction = 'All'; // fallback to safe default
         }
 
         $sql = "INSERT INTO events (title, description, address, event_date, age_restriction, source, created_by)
@@ -178,35 +186,39 @@ $callback = function ($msg) use ($pdo, $channel, $queueOut) {
 
         $stmt = $pdo->prepare($sql);
         $stmt->execute([
-            ':title'           => $title,
-            ':description'     => $description,
-            ':address'         => $address,
-            ':event_date'      => $eventDate,
-            ':age_restriction' => $ageRestriction,
-            ':source'          => $source,
-            ':created_by'      => $createdBy,
+            ':title'          => $title,
+            ':description'    => $description,
+            ':address'        => $address,
+            ':event_date'     => $eventDate,
+            ':age_restriction'=> $ageRestriction,
+            ':source'         => $source,
+            ':created_by'     => $createdBy,
         ]);
 
         $eventId = $pdo->lastInsertId();
+        echo "[Events-DB] Event created with ID {$eventId} (age_restriction={$ageRestriction}).\n";
 
         $response = [
-            'ok'       => true,
-            'event_id' => $eventId,
+            'ok'             => true,
+            'message'        => 'Event created successfully',
+            'event_id'       => $eventId,
+            'age_restriction'=> $ageRestriction,
         ];
 
-        $raw = json_encode($response);
-
-        echo "[OUT] " . $raw . "\n";
-
-        $msgOut = new AMQPMessage($raw, [
+        $msgOut = new AMQPMessage(json_encode($response), [
             'delivery_mode' => AMQPMessage::DELIVERY_MODE_PERSISTENT,
         ]);
+
         $channel->basic_publish($msgOut, '', $queueOut);
+        echo "[Events-DB → Backend2] Confirmed event creation.\n";
 
         return;
     }
 
-    // Any other actions are ignored silently
+    // ============================================================
+    // UNKNOWN ACTION
+    // ============================================================
+    echo "[Events-DB] UNKNOWN ACTION RECEIVED: {$action}\n";
 };
 
 // ------------------------------------------------------------
@@ -215,10 +227,10 @@ $callback = function ($msg) use ($pdo, $channel, $queueOut) {
 $channel->basic_consume(
     $queueIn,
     '',
-    false,  // no_local
-    true,   // no_ack
-    false,  // exclusive
-    false,  // nowait
+    false,
+    true,
+    false,
+    false,
     $callback
 );
 
@@ -226,7 +238,7 @@ while ($channel->is_consuming()) {
     try {
         $channel->wait();
     } catch (Exception $e) {
-        // keep quiet as requested
+        echo "[Events-DB] ERROR: " . $e->getMessage() . "\n";
     }
 }
 
