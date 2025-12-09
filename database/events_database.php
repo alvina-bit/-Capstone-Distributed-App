@@ -1,4 +1,4 @@
-<?php
+<?php 
 
 require_once __DIR__ . '/../vendor/autoload.php';
 require_once __DIR__ . '/connection.php';
@@ -88,11 +88,14 @@ $callback = function ($msg) use ($pdo, $channel, $queueOut) {
             $params[':date'] = $date;
         }
 
-        // Optional created_by filter
-        if ($createdBy !== '' && $createdBy !== 'ALL') {
+        // --------------------------------------------------------
+        // FIX APPLIED HERE: Ignore "unknown" created_by
+        // --------------------------------------------------------
+        if ($createdBy !== '' && $createdBy !== 'ALL' && $createdBy !== 'unknown') {
             $sql .= " AND created_by = :created_by";
             $params[':created_by'] = $createdBy;
         }
+        // --------------------------------------------------------
 
         $stmt = $pdo->prepare($sql);
         $stmt->execute($params);
@@ -150,15 +153,6 @@ $callback = function ($msg) use ($pdo, $channel, $queueOut) {
 
     // ============================================================
     // ACTION: CREATE EVENT
-    //   Table schema (current):
-    //   id INT AUTO_INCREMENT PRIMARY KEY,
-    //   title VARCHAR(255),
-    //   description TEXT,
-    //   address VARCHAR(255),
-    //   event_date DATE,
-    //   source ENUM('user', 'serpapi') DEFAULT 'serpapi',
-    //   created_by VARCHAR(50),
-    //   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
     // ============================================================
     if ($action === 'create_event') {
 
