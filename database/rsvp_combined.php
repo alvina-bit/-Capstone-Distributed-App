@@ -2,7 +2,7 @@
 
 // rsvp_combined.php
 // One file that can BOTH consume (DB worker) and produce (backend sender)
-// 
+//
 // Usage:
 //   php rsvp_combined.php consumer
 //   php rsvp_combined.php send <event_id> <user_id>
@@ -90,6 +90,8 @@ function run_rsvp_consumer(): void
 
         // ======================================================
         // ACTION: rsvp_event  (insert/update event_rsvps row)
+        // with age restriction check based on events.age_restriction
+        // and login_info.dob
         // ======================================================
         if ($action === 'rsvp_event') {
             $eventId = isset($data['event_id']) ? (int) $data['event_id'] : 0;
@@ -105,9 +107,75 @@ function run_rsvp_consumer(): void
             }
 
             try {
-                // event_rsvps must have:
-                //   UNIQUE KEY (event_id, user_id)
-                // so this becomes an "upsert".
+                // Load event (including age_restriction, event_date) and user (dob)
+                $sqlInfo = "
+                    SELECT
+                        e.age_restriction,
+                        e.event_date,
+                        li.dob
+                    FROM events e
+                    JOIN login_info li ON li.id = :user_id
+                    WHERE e.id = :event_id
+                    LIMIT 1
+                ";
+                $stmtInfo = $pdo->prepare($sqlInfo);
+                $stmtInfo->execute([
+                    ':event_id' => $eventId,
+                    ':user_id'  => $userId,
+                ]);
+                $row = $stmtInfo->fetch();
+
+                if (!$row) {
+                    $resp = [
+                        'ok'    => false,
+                        'error' => 'Event or user not found',
+                    ];
+                    send_rsvp_response($channel, $resp);
+                    return;
+                }
+
+                $ageRestriction = $row['age_restriction'] ?? 'All';
+                $eventDateStr   = $row['event_date'] ?? null;
+                $dobStr         = $row['dob'] ?? null;
+
+                if (!$dobStr) {
+                    $resp = [
+                        'ok'    => false,
+                        'error' => 'User does not have a valid date of birth on file',
+                    ];
+                    send_rsvp_response($channel, $resp);
+                    return;
+                }
+
+                // Calculate age at the time of the event (or today if event_date is NULL)
+                $dob = new DateTime($dobStr);
+                if ($eventDateStr) {
+                    $refDate = new DateTime($eventDateStr);
+                } else {
+                    $refDate = new DateTime(); // fallback: now
+                }
+                $age = $dob->diff($refDate)->y;
+
+                // Enforce age restriction
+                if ($ageRestriction === '18+' && $age < 18) {
+                    $resp = [
+                        'ok'    => false,
+                        'error' => 'User does not meet the minimum age requirement of 18+ for this event',
+                    ];
+                    send_rsvp_response($channel, $resp);
+                    return;
+                }
+
+                if ($ageRestriction === '21+' && $age < 21) {
+                    $resp = [
+                        'ok'    => false,
+                        'error' => 'User does not meet the minimum age requirement of 21+ for this event',
+                    ];
+                    send_rsvp_response($channel, $resp);
+                    return;
+                }
+
+                // Passed age check: upsert RSVP
                 $sql = "
                     INSERT INTO event_rsvps (event_id, user_id)
                     VALUES (:event_id, :user_id)
@@ -121,11 +189,12 @@ function run_rsvp_consumer(): void
                 ]);
 
                 $resp = [
-                    'ok'       => true,
-                    'action'   => 'rsvp_event',
-                    'event_id' => $eventId,
-                    'user_id'  => $userId,
-                    'message'  => 'RSVP stored successfully',
+                    'ok'             => true,
+                    'action'         => 'rsvp_event',
+                    'event_id'       => $eventId,
+                    'user_id'        => $userId,
+                    'age_restriction'=> $ageRestriction,
+                    'message'        => 'RSVP stored successfully',
                 ];
             } catch (PDOException $e) {
                 $resp = [
@@ -204,7 +273,7 @@ function send_rsvp_event(int $eventId, int $userId): ?array
     $response    = null;
     $consumerTag = 'rsvp_producer_' . uniqid('', true);
 
-    $callback = function ($msg) use (&$response, $consumerTag) {
+    $callback = function ($msg) use (&$response) {
         echo "[RSVP-PRODUCER] Received response: {$msg->body}\n";
         $response = json_decode($msg->body, true);
     };
@@ -285,8 +354,8 @@ if (PHP_SAPI === 'cli') {
 
     // Default / help
     echo "Usage:\n";
-    echo "  php rsvp_combined.php consumer            # run DB consumer\n";
-    echo "  php rsvp_combined.php send <event_id> <user_id>  # send RSVP request\n";
+    echo "  php rsvp_combined.php consumer\n";
+    echo "  php rsvp_combined.php send <event_id> <user_id>\n";
     exit(0);
 }
 
