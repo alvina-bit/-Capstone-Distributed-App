@@ -20,9 +20,12 @@ $username = $logged_in
             <li><a href="dashboard.php">Dashboard</a></li>
             <li><a href="rsvp.php">RSVP</a></li>
             <li><a href="ratings.php">Ratings</a></li>
+	  
+           <!-- ⭐ Create Event -->
+           <li><a href="create_event.php">Create Event</a></li>
 
             <!-- ⭐ MAPS PAGE -->
-            <li><a href="maps_test.php" style="color:#ff0066;">Maps</a></li>
+            <li><a href="maps_test.php" style="color:#ff0066;">Find Events</a></li>
 
             <li><a href="logout.php">Logout</a></li>
 

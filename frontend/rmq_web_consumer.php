@@ -13,7 +13,8 @@ $allowed = [
     'Registration_backend_to_frontend_q5',
     'Login_backend_to_frontend_q5',
     'ResetPass_backend_to_frontend_q5',
-    'Username_backend_to_frontend_q5'
+    'Username_backend_to_frontend_q5',
+    'Events_backend_to_frontend_q5'
 ];
 
 if (!in_array($queue, $allowed)) {
@@ -68,6 +69,43 @@ try {
             case 'Username_backend_to_frontend_q5':
                 header("Location: forget_username_confirm.php");
                 exit;
+
+	   case 'Events_backend_to_frontend_q5':
+
+    // 1️⃣ CREATE EVENT RESPONSE
+    if (($_GET['origin'] ?? '') === 'create_event') {
+        $_SESSION['event_success'] = $data['message'] ?? "Event created successfully!";
+        header("Location: create_event.php");
+        exit;
+    }
+
+    // 2️⃣ SEARCH RESPONSE
+    $internal = $data['events'] ?? [];
+    $external = $data['external_events']
+        ?? ($data['original_frontend_request']['external_events'] ?? []);
+
+    // Normalize external (Google) events
+    $converted = [];
+    foreach ($external as $ev) {
+        $converted[] = [
+            "title"       => $ev['title'] ?? "",
+            "event_date"  => $ev['date']['start_date'] ?? "",
+            "address"     => is_array($ev['address'])
+                ? implode(", ", $ev['address'])
+                : ($ev['address'] ?? "No address"),
+            "source"      => $ev['source'] ?? "external",
+            "description" => $ev['description'] ?? ""
+        ];
+    }
+
+    // Final events list
+    $_SESSION['events_results'] = array_merge($internal, $converted);
+    $_SESSION['event_count'] = count($_SESSION['events_results']);
+
+    header("Location: events_results.php");
+    exit;
+
+
         }
     }
 

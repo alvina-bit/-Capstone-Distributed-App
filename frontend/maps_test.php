@@ -1,130 +1,133 @@
 <?php
-// maps_test.php - Google Maps + Events Test Page
+$prev_query    = $_GET['query']    ?? '';
+$prev_location = $_GET['location'] ?? '';
 ?>
 <!DOCTYPE html>
 <html>
 <head>
-    <title>WTF - Google Maps API Test</title>
-    <style>
-        #map {
-            height: 500px;
-            width: 100%;
-            margin-top: 15px;
-        }
-        body {
-            font-family: Arial, sans-serif;
-            padding: 20px;
-        }
-        .box {
-            margin-bottom: 15px;
-        }
-        #results {
-            white-space: pre-wrap;
-            background: #111;
-            color: #0f0;
-            padding: 10px;
-            margin-top: 20px;
-            height: 200px;
-            overflow-y: scroll;
-        }
-    </style>
+<title>WTF - Search Events</title>
+<link rel="stylesheet" href="style.css">
+
+<style>
+body {
+    background: linear-gradient(135deg, #0a0a0a, #240024);
+    color: #fff;
+    font-family: "Segoe UI", Arial, sans-serif;
+    margin: 0;
+    padding: 0;
+}
+
+.container {
+    max-width: 1100px;
+    margin: 6rem auto;
+    padding: 2rem;
+    background: rgba(20,0,30,0.6);
+    border: 1px solid #ff0066;
+    border-radius: 16px;
+    box-shadow: 0 0 25px rgba(255,0,102,0.4);
+}
+
+h1 {
+    text-align: center;
+    color: #ff66cc;
+    margin-bottom: 2rem;
+    text-shadow: 0 0 15px #ff0099;
+}
+
+.search-row {
+    display: flex;
+    gap: 1rem;
+    justify-content: center;
+    flex-wrap: wrap;
+    margin-bottom: 1rem;
+    align-items: center;
+}
+
+label {
+    font-size: 1rem;
+    margin-right: 5px;
+    color: #ff66cc;
+}
+
+input {
+    padding: 0.6rem;
+    width: 200px;
+    border-radius: 6px;
+    border: 1px solid #ff4da0;
+    background: #2b002b;
+    color: white;
+}
+
+.btn {
+    background: #ff0066;
+    color: #fff;
+    padding: 0.6rem 1.2rem;
+    border-radius: 8px;
+    border: 1px solid #ff4da0;
+    cursor: pointer;
+    transition: 0.2s;
+}
+
+.btn:hover {
+    background: #ff3385;
+}
+
+#map {
+    width: 100%;
+    height: 550px;
+    border-radius: 12px;
+    margin-top: 20px;
+    box-shadow: 0 0 25px rgba(255,0,102,0.5);
+}
+</style>
 </head>
+
 <body>
 
-<h1>Google Maps + Events (SerpAPI Test)</h1>
+<?php include "nav.php"; ?>
 
-<div class="box">
-    <label>Search Query:</label>
-    <input id="query" value="events" />
+<div class="container">
+    <h1>Search Events</h1>
+
+    <form method="GET" action="events_api.php">
+        <div class="search-row">
+            <label>Event:</label>
+            <input name="query" value="<?= htmlspecialchars($prev_query) ?>" placeholder="Party, club, meetup">
+
+            <label>Location:</label>
+            <input name="location" value="<?= htmlspecialchars($prev_location) ?>" placeholder="Newark, NJ">
+
+            <button class="btn">Search</button>
+
+            <button type="submit" name="query" value="ALL" class="btn" style="background:#ff3399;">
+                Show All Events
+            </button>
+        </div>
+    </form>
+
+    <div id="map"></div>
 </div>
-
-<div class="box">
-    <label>Location:</label>
-    <input id="location" value="Newark, NJ" />
-</div>
-
-<button onclick="runSearch()">Search Events</button>
-
-<div id="map"></div>
-
-<h2>Raw Event Results</h2>
-<div id="results">Results will appear here…</div>
 
 <script>
-let map;
-let markers = [];
+
+const neonStyle = [
+    { elementType: "geometry", stylers: [{ color: "#1d0029" }] },
+    { elementType: "labels.text.fill", stylers: [{ color: "#ffffff" }] },
+    { elementType: "labels.text.stroke", stylers: [{ color: "#000000" }] },
+    { featureType: "road", elementType: "geometry", stylers: [{ color: "#ff0066" }] },
+    { featureType: "water", elementType: "geometry", stylers: [{ color: "#240035" }] }
+];
 
 function initMap() {
-    // Default center: Newark NJ
-    const center = { lat: 40.7357, lng: -74.1724 };
-
-    map = new google.maps.Map(document.getElementById("map"), {
-        center: center,
-        zoom: 13
+    const map = new google.maps.Map(document.getElementById("map"), {
+        center: { lat: 40.7357, lng: -74.1724 },
+        zoom: 12,
+        styles: neonStyle
     });
 }
 
-function clearMarkers() {
-    markers.forEach(m => m.setMap(null));
-    markers = [];
-}
-
-async function runSearch() {
-    const query = document.getElementById("query").value;
-    const loc   = document.getElementById("location").value;
-
-    const response = await fetch("events_api.php", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-            query: query,
-            location: loc
-        })
-    });
-
-    const data = await response.json();
-    document.getElementById("results").innerText = JSON.stringify(data, null, 2);
-
-    if (data.events) {
-        plotMarkers(data.events);
-    }
-}
-
-function plotMarkers(events) {
-    clearMarkers();
-
-    events.forEach(ev => {
-        if (!ev.lat || !ev.lng) return;
-
-        let marker = new google.maps.Marker({
-            position: { lat: ev.lat, lng: ev.lng },
-            map: map,
-            title: ev.title
-        });
-
-        const info = new google.maps.InfoWindow({
-            content: `
-                <b>${ev.title}</b><br>
-                ${ev.date || ""}<br>
-                ${ev.address || ""}<br>
-                ${ev.venue || ""}<br>
-                <a href="${ev.link}" target="_blank">Open Event</a>
-            `
-        });
-
-        marker.addListener("click", () => {
-            info.open({
-                anchor: marker,
-                map
-            });
-        });
-
-        markers.push(marker);
-    });
-}
 </script>
 
-<!-- Google Maps API Key Inserted -->
 <script async src="https://maps.googleapis.com/maps/api/js?key=AIzaSyDutU8isxYfb7dg0HHdZ2j5frUAT7KqZLQ&callback=initMap"></script>
 
 </body>

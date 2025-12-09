@@ -7,7 +7,8 @@ $queues = [
     'Registration_backend_to_frontend_q5',
     'Login_backend_to_frontend_q5',
     'ResetPass_backend_to_frontend_q5',
-    'Username_backend_to_frontend_q5'
+    'Username_backend_to_frontend_q5',
+    'Events_backend_to_frontend_q5'
 ];
 
 try {
