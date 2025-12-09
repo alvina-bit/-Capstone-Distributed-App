@@ -42,13 +42,19 @@ declare_quorum_queue($channel, $queueOut);
 // ------------------------------------------------------------
 $callback = function ($msg) use ($pdo, $channel, $queueOut) {
 
-    // ---------------- RAW MESSAGE RECEIVED ----------------
-    echo "[IN ] " . $msg->body . "\n";
-
+    // Decode the raw body
     $data = json_decode($msg->body, true);
     if (!is_array($data)) {
         return;
     }
+
+    // OPTION 1: Strip out external_events completely so DB code + logs never see it
+    if (isset($data['external_events'])) {
+        unset($data['external_events']);
+    }
+
+    // Log ONLY the trimmed message (no external_events spam)
+    echo "[IN ] " . json_encode($data) . "\n";
 
     $action = $data['action'] ?? '';
 
@@ -111,7 +117,7 @@ $callback = function ($msg) use ($pdo, $channel, $queueOut) {
 
         $raw = json_encode($response);
 
-        // ---------------- RAW MESSAGE SENT ----------------
+        // RAW MESSAGE SENT BACK (trimmed)
         echo "[OUT] " . $raw . "\n";
 
         $msgOut = new AMQPMessage($raw, [
@@ -220,7 +226,7 @@ while ($channel->is_consuming()) {
     try {
         $channel->wait();
     } catch (Exception $e) {
-        // swallow or log if you really want, but you asked for minimal output
+        // keep quiet as requested
     }
 }
 
