@@ -170,6 +170,23 @@ function openModal(data) {
         </a>
         <br><br>
 
+<!-- ⭐ RATE EVENT BUTTON -->
+        <a href="event_rate.php?event_id=${data.id}" 
+           class="rsvp-button" 
+           style="display:block; text-align:center; margin-top:10px;">
+           ⭐ Leave a Rating
+        </a>
+
+        <br>
+
+        <!-- ⭐ VIEW REVIEWS BUTTON -->
+        <a href="view_reviews.php?event_id=${data.id}" 
+           class="rsvp-button"
+           style="display:block; text-align:center; margin-top:8px; background:#ff3399;">
+           💬 View Reviews
+        </a>
+
+
         <form action="rsvp_action.php" method="POST">
             <input type="hidden" name="event_id" value="${data.id}">
             <input type="hidden" name="required_age" value="${data.age_restriction}">

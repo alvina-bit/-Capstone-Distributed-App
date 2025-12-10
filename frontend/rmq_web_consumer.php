@@ -178,36 +178,59 @@ try {
                 header("Location: rsvp_status.php");
                 exit;
 
-	    case 'Ratings_backend_to_frontend_q5':
+		break; 
 
-    // 1️⃣ SUBMIT RATING RESPONSE (backend sends status)
-    if (isset($data["status"])) {
+	    case "Ratings_backend_to_frontend_q5":
 
-        if ($data["status"] === "success") {
-            $_SESSION["rating_success"] = $data["message"] ?? "Rating submitted!";
-        } else {
-            $_SESSION["rating_error"] = $data["message"] ?? "Failed to submit rating.";
-        }
+    $action = $data["action"] ?? "";
 
-        header("Location: ratings.php");
-        exit;
-    }
+    // ANY rating-list action
+    if (in_array($action, ["get_user_ratings", "get_my_ratings", "ratings_list"])) {
 
-    // 2️⃣ RATINGS LIST RESPONSE (backend sends arrays)
-    if (isset($data["mine"]) && isset($data["others"])) {
+        $_SESSION["ratings_loaded"] = true;
 
-        $_SESSION["ratings_mine"]   = $data["mine"];
-        $_SESSION["ratings_others"] = $data["others"];
+        $_SESSION["ratings"] = [
+            "mine"   => $data["mine"] ?? $data["ratings"] ?? [],
+            "others" => $data["others"] ?? []
+        ];
 
         header("Location: ratings.php");
         exit;
     }
 
-    // Unknown ratings response
-    $_SESSION["rating_error"] = "Invalid rating response.";
-    header("Location: ratings.php");
-    exit;
+    // ANY rating submission success
+    if (
+        $action === "submit_rating" ||
+        $action === "rating_saved"  ||
+        ($data["status"] ?? "") === "success"
+    ) {
 
+        $_SESSION["rating_success"] = $data["message"] ?? "Rating submitted!";
+        unset($_SESSION["ratings_loaded"]); // force reload next time
+
+        header("Location: ratings.php");
+        exit;
+    }
+
+    // ANY error from rating submission
+    if (isset($data["error"])) {
+        $_SESSION["rating_error"] = $data["error"];
+        header("Location: ratings.php");
+        exit;
+    }
+
+    // EVENT REVIEWS (single event)
+    if ($action === "get_reviews") {
+
+        $_SESSION["reviews_list"] = $data["reviews"] ?? [];
+
+        $event_id = $_GET["event_id"] ?? 0;
+
+        header("Location: reviews_display.php?event_id={$event_id}");
+        exit;
+    }
+
+    break;
 
 
         }
