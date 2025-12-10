@@ -9,7 +9,7 @@ RED="\e[31m"
 YELLOW="\e[33m"
 NO_COLOR="\e[0m"
 
-# -------- Load IPs / config --------
+# Load IPs
 if [[ -f ips.env ]]; then
   # shellcheck disable=SC1091
   source ips.env
@@ -22,18 +22,18 @@ AGENT_PORT="${AGENT_PORT:-8000}"
 FRONTEND_PORT="${FRONTEND_PORT:-7012}"
 SSH_KEY_OPT=${SSH_KEY:+-i "$SSH_KEY"}
 
-# -------- Helpers --------
+# Helpers
 say() { echo -e "${YELLOW}$*${NO_COLOR}"; }
 ok()  { echo -e "${GREEN}$*${NO_COLOR}"; }
 fail(){ echo -e "${RED}$*${NO_COLOR}"; }
 
-# Run remote command via SSH (non-interactive sudo)
+# Run remote command via SSH
 ssh_do () {
   local USER="$1" HOST="$2" CMD="$3"
   ssh -o BatchMode=yes -o StrictHostKeyChecking=no ${SSH_KEY_OPT:-} "${USER}@${HOST}" "sudo -n bash -lc '$CMD'"
 }
 
-# Agent Function to connect to external shells
+# Agent Function (still here if you need it elsewhere, but not used for shutdowns now)
 agent_do () {
   local HOST="$1" SHELL="$2"
   curl -sS -m 10 --connect-timeout 5 \
@@ -42,7 +42,7 @@ agent_do () {
     -d "{\"cmd\":[\"bash\",\"-lc\",\"${SHELL//\"/\\\"}\"]}" >/dev/null
 }
 
-# Check that a systemd service is inactive on remote host (via SSH)
+# Check that a systemd service is inactive on remote host
 check_systemd_inactive () {
   local USER="$1" HOST="$2" UNIT="$3"
   if ssh -o BatchMode=yes -o StrictHostKeyChecking=no ${SSH_KEY_OPT:-} "${USER}@${HOST}" "systemctl is-active --quiet ${UNIT}"; then
@@ -53,7 +53,7 @@ check_systemd_inactive () {
   fi
 }
 
-# Check that an HTTP port is DOWN (ex. if curl fails)
+# Check that an HTTP port is down (used for RabbitMQ/DB checks if you want later)
 check_http_down () {
   local HOST="$1" PORT="$2"
   if curl -sS -m 3 --connect-timeout 2 "http://${HOST}:${PORT}/" >/dev/null; then
@@ -64,141 +64,128 @@ check_http_down () {
   fi
 }
 
-# -------- Stop Services (multi-node) --------
+# Stop Services
 
 stop_rabbitmq () {
-  # Support RABBIT1_IP / 2 / 3 (plus legacy RABBIT_IP)
-  local nodes=(
-    "${RABBIT1_IP:-${RABBIT_IP:-}}"
-    "${RABBIT2_IP:-}"
-    "${RABBIT3_IP:-}"
-  )
-
-  say "Stopping RabbitMQ cluster..."
-  for ip in "${nodes[@]}"; do
-    [[ -z "$ip" ]] && continue
-    say "Displaying current status of RabbitMQ on ${ip}..."
-    ssh_do "${RABBIT_USER}" "${ip}" "systemctl status rabbitmq-server"
-    say "Stopping RabbitMQ on ${ip}..."
-    if ssh_do "${RABBIT_USER}" "${ip}" "systemctl stop rabbitmq-server"; then
-      sleep 2
-      if check_systemd_inactive "${RABBIT_USER}" "${ip}" "rabbitmq-server"; then
-        ok "RabbitMQ stopped on ${ip}"
-        say "Confirming shutdown status of RabbitMQ on ${ip}..."
-        ssh_do "${RABBIT_USER}" "${ip}" "systemctl status rabbitmq-server"
-      else
-        fail "RabbitMQ still running on ${ip}"
-      fi
+  say "Displaying Current Status of RabbitMQ..."
+  ssh_do "${RABBIT_USER}" "${RABBIT_IP}" "systemctl status rabbitmq-server"
+  say "Stopping RabbitMQ on ${RABBIT_IP}..."
+  if ssh_do "${RABBIT_USER}" "${RABBIT_IP}" "systemctl stop rabbitmq-server"; then
+    sleep 2
+    if check_systemd_inactive "${RABBIT_USER}" "${RABBIT_IP}" "rabbitmq-server"; then
+      ok "RabbitMQ stopped"
+      say "Confirming Shutdown Status of RabbitMQ..."
+      ssh_do "${RABBIT_USER}" "${RABBIT_IP}" "systemctl status rabbitmq-server"
     else
-      fail "Failed to issue stop for RabbitMQ on ${ip}"
+      fail "RabbitMQ still running"
     fi
-  done
+  else
+    fail "Failed to issue stop for RabbitMQ"
+  fi
 }
 
 stop_postgres () {
-  local nodes=(
-    "${DB_IP:-}"
-    "${DB2_IP:-}"
-    "${DB3_IP:-}"
-  )
-
-  say "Stopping PostgreSQL cluster..."
-  for ip in "${nodes[@]}"; do
-    [[ -z "$ip" ]] && continue
-    say "Displaying current status of PostgreSQL on ${ip}..."
-    ssh_do "${DB_USER}" "${ip}" "systemctl status postgresql"
-    say "Stopping PostgreSQL on ${ip}..."
-    if ssh_do "${DB_USER}" "${ip}" "systemctl stop postgresql || systemctl stop postgresql@* || true"; then
-      sleep 2
-      if check_systemd_inactive "${DB_USER}" "${ip}" "postgresql"; then
-        ok "PostgreSQL stopped on ${ip}"
-        say "Confirming shutdown status of PostgreSQL on ${ip}..."
-        ssh_do "${DB_USER}" "${ip}" "systemctl status postgresql"
-      else
-        # Fallback: check if server is still accepting connections
-        if ssh -o BatchMode=yes -o StrictHostKeyChecking=no ${SSH_KEY_OPT:-} "${DB_USER}@${ip}" "pg_isready -q" ; then
-          fail "PostgreSQL still accepting connections on ${ip}"
-        else
-          ok "PostgreSQL appears down on ${ip}"
-        fi
-      fi
+  say "Displaying Current Status of PostgreSQL..."
+  ssh_do "${DB_USER}" "${DB_IP}" "systemctl status postgresql"
+  say "Stopping PostgreSQL on ${DB_IP}..."
+  if ssh_do "${DB_USER}" "${DB_IP}" "systemctl stop postgresql || systemctl stop postgresql@* || true"; then
+    sleep 2
+    if check_systemd_inactive "${DB_USER}" "${DB_IP}" "postgresql"; then
+      ok "PostgreSQL stopped"
+      say "Confirming Shutdown Status of PostgreSQL..."
+      ssh_do "${DB_USER}" "${DB_IP}" "systemctl status postgresql"
     else
-      fail "Failed to issue stop for PostgreSQL on ${ip}"
+      if ssh -o BatchMode=yes -o StrictHostKeyChecking=no ${SSH_KEY_OPT:-} "${DB_USER}@${DB_IP}" "pg_isready -q" ; then
+        fail "PostgreSQL still accepting connections"
+      else
+        ok "PostgreSQL appears down"
+      fi
     fi
-  done
+  else
+    fail "Failed to issue stop for PostgreSQL"
+  fi
 }
 
 stop_frontend () {
-  local nodes=(
-    "${FRONTEND_IP:-}"
-    "${FRONTEND2_IP:-}"
-  )
+  say "Stopping PHP Frontend (Apache2) on frontend nodes via SSH..."
+  for HOST in "${FRONTEND_IP:-}" "${FRONTEND2_IP:-}"; do
+    [ -z "$HOST" ] && continue
+    say "  - Target: ${HOST}"
 
-  say "Stopping PHP frontends (Apache on port ${FRONTEND_PORT})..."
-  for ip in "${nodes[@]}"; do
-    [[ -z "$ip" ]] && continue
-    say "Displaying current status of PHP Frontend on port ${FRONTEND_PORT} at ${ip}..."
-    ssh_do "${FRONTEND_USER}" "${ip}" "systemctl status apache2"
-    say "Stopping Frontend on ${ip}..."
-    if ssh_do "${FRONTEND_USER}" "${ip}" "systemctl stop apache2 || systemctl stop apache2@* || true"; then
+    say "    Displaying current Apache2 status on ${HOST}..."
+    ssh_do "${FRONTEND_USER}" "${HOST}" "systemctl status apache2 || true"
+
+    say "    Stopping Apache2 on ${HOST}..."
+    if ssh_do "${FRONTEND_USER}" "${HOST}" "systemctl stop apache2 || systemctl stop apache2@* || true"; then
       sleep 2
-      if check_systemd_inactive "${FRONTEND_USER}" "${ip}" "apache2"; then
-        ok "Frontend stopped on ${ip}"
-        say "Confirming shutdown status of Frontend on ${ip}..."
-        ssh_do "${FRONTEND_USER}" "${ip}" "systemctl status apache2"
+      if check_systemd_inactive "${FRONTEND_USER}" "${HOST}" "apache2"; then
+        ok "Frontend Apache2 stopped on ${HOST}"
+        say "    Confirming shutdown status of Apache2 on ${HOST}..."
+        ssh_do "${FRONTEND_USER}" "${HOST}" "systemctl status apache2 || true"
       else
-        # Fallback: check HTTP port
-        if check_http_down "${ip}" "${FRONTEND_PORT}"; then
-          ok "Frontend appears down on ${ip}"
-        else
-          fail "Frontend still responding on ${ip}:${FRONTEND_PORT}"
-        fi
+        fail "Apache2 still active on ${HOST}"
       fi
     else
-      fail "Failed to issue stop for Frontend on ${ip}"
+      fail "Failed to issue stop for Apache2 on ${HOST}"
     fi
   done
 }
 
 stop_backend1 () {
-  local nodes=(
-    "${BACKEND1_IP:-}"
-    "${BACKEND1_2_IP:-}"
-  )
+  say "Stopping Python Backend_1 (backend1script_CLUSTER.py) on backend1 nodes via SSH..."
+  for HOST in "${BACKEND1_IP:-}" "${BACKEND1_2_IP:-}"; do
+    [ -z "$HOST" ] && continue
+    say "  - Target: ${HOST}"
 
-  for ip in "${nodes[@]}"; do
-    [[ -z "$ip" ]] && continue
-    say "Stopping Python Backend_1 (port 8000) on ${ip} via Agent..."
-    agent_do "${ip}" "pkill -f 'python.*app.py' || true; PID=\$(lsof -ti tcp:8000 || true); [ -n \"\$PID\" ] && kill \$PID || true"
-    sleep 2
-    if check_http_down "${ip}" 8000; then
-      ok "Backend_1 stopped on ${ip}"
+    ssh_do "${BACKEND1_USER}" "${HOST}" "
+      # Kill by script name
+      pkill -f 'backend1script_CLUSTER.py' || pkill -f 'python.*backend1script_CLUSTER.py' || true
+
+      # Extra safety: kill any python processes from backend_1 directory
+      PIDS=\$(ps aux | grep '[p]ython' | grep '/home/jma88/IT490/Capstone-Group-05/backend_1' | awk '{print \$2}')
+      if [ -n \"\$PIDS\" ]; then
+        kill \$PIDS || true
+      fi
+    "
+
+    # Verify something is still not running
+    if ssh -o BatchMode=yes -o StrictHostKeyChecking=no ${SSH_KEY_OPT:-} "${BACKEND1_USER}@${HOST}" \
+        "pgrep -f 'backend1script_CLUSTER.py' >/dev/null"; then
+      fail "backend1script_CLUSTER.py still running on ${HOST}"
     else
-      fail "Backend_1 still responding on ${ip}:8000"
+      ok "Backend_1 processes stopped on ${HOST}"
     fi
   done
 }
 
 stop_backend2 () {
-  local nodes=(
-    "${BACKEND2_IP:-}"
-    "${BACKEND2_2_IP:-}"
-  )
+  say "Stopping Python Backend_2 (backend2_supervisor.py) on backend2 nodes via SSH..."
+  for HOST in "${BACKEND2_IP:-}" "${BACKEND2_2_IP:-}"; do
+    [ -z "$HOST" ] && continue
+    say "  - Target: ${HOST}"
 
-  for ip in "${nodes[@]}"; do
-    [[ -z "$ip" ]] && continue
-    say "Stopping Python Backend_2 (port 8000) on ${ip} via Agent..."
-    agent_do "${ip}" "pkill -f 'python.*app.py' || true; PID=\$(lsof -ti tcp:8000 || true); [ -n \"\$PID\" ] && kill \$PID || true"
-    sleep 2
-    if check_http_down "${ip}" 8000; then
-      ok "Backend_2 stopped on ${ip}"
+    ssh_do "${BACKEND2_USER}" "${HOST}" "
+      # Kill by script name
+      pkill -f 'backend2_supervisor.py' || pkill -f 'python.*backend2_supervisor.py' || true
+
+      # Extra safety: kill any python processes from backend_2 directory
+      PIDS=\$(ps aux | grep '[p]ython' | grep '/home/fm362/Capstone-Group-05/backend_2' | awk '{print \$2}')
+      if [ -n \"\$PIDS\" ]; then
+        kill \$PIDS || true
+      fi
+    "
+
+    # Verify something is still not running
+    if ssh -o BatchMode=yes -o StrictHostKeyChecking=no ${SSH_KEY_OPT:-} "${BACKEND2_USER}@${HOST}" \
+        "pgrep -f 'backend2_supervisor.py' >/dev/null"; then
+      fail "backend2_supervisor.py still running on ${HOST}"
     else
-      fail "Backend_2 still responding on ${ip}:8000"
+      ok "Backend_2 processes stopped on ${HOST}"
     fi
   done
 }
 
-# -------- Logic for Selection of processes --------
+# Logic for Selection of processes
 
 usage () {
   cat <<EOF
@@ -236,7 +223,6 @@ interactive_pick () {
     return
   fi
 
-  # normalize input
   CHOICE="${CHOICE// /}"
   IFS=',' read -r A B <<<"$CHOICE"
 
@@ -253,7 +239,7 @@ interactive_pick () {
   do_selected "$T1" "$T2"
 }
 
-# -------- Main Program --------
+# Main Program Usage
 if [[ $# -eq 0 ]]; then
   interactive_pick
   exit 0

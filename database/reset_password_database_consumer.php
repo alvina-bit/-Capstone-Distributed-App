@@ -24,8 +24,13 @@ try {
 
 // RabbitMQ
 try {
+<<<<<<< HEAD
   echo "Connecting to RabbitMQ at 34.130.27.222...\n";
   $connection = new AMQPStreamConnection('34.130.27.222', 5672, 'hayk', 'it490');
+=======
+  echo "Connecting to RabbitMQ at 34.130.44.170...\n";
+  $connection = new AMQPStreamConnection('34.130.44.170', 5672, 'hayk', 'it490');
+>>>>>>> 4056a96523fee386e64b760391875e87d64a056d
   $channel = $connection->channel();
   echo "Connected to RabbitMQ\n";
 } catch (Exception $e) {
@@ -54,9 +59,15 @@ $callback = function ($msg) use ($pdo, $channel, $queueOut) {
       if ($currentPassword !== null) {
         $sql = "
           UPDATE login_info
+<<<<<<< HEAD
           SET password_hash = :new_password
           WHERE (email = :login OR username = :login)
             AND password_hash = :current_password
+=======
+          SET password = :new_password
+          WHERE (email = :login OR username = :login)
+            AND password = :current_password
+>>>>>>> 4056a96523fee386e64b760391875e87d64a056d
           RETURNING id, email, username, updated_at
         ";
         $params = [
@@ -67,7 +78,11 @@ $callback = function ($msg) use ($pdo, $channel, $queueOut) {
       } else {
         $sql = "
           UPDATE login_info
+<<<<<<< HEAD
           SET password_hash = :new_password
+=======
+          SET password = :new_password
+>>>>>>> 4056a96523fee386e64b760391875e87d64a056d
           WHERE (email = :login OR username = :login)
           RETURNING id, email, username, updated_at
         ";

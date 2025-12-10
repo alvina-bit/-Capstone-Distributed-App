@@ -6,6 +6,7 @@ const app = express();
 const PORT = 5000
 <<<<<<< HEAD
 <<<<<<< HEAD
+<<<<<<< HEAD
 const RABBIT_URL = "amqp://jma88:admin@34.130.75.145:5672";
 =======
 
@@ -15,6 +16,9 @@ const RABBIT_URL = "amqp://hayk:it490@34.130.217.219:5672";
 =======
 const RABBIT_URL = "amqp://jma88:admin@34.130.75.145:5672";
 >>>>>>> 927f0d6a7b1452a26ffb69055d7c182aa48cb99f
+=======
+const RABBIT_URL = "amqp://jma88:admin@34.130.75.145:5672";
+>>>>>>> 4056a96523fee386e64b760391875e87d64a056d
 async function connectRabbit() {
   try {
     const connection = await amqp.connect(RABBIT_URL);

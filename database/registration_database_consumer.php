@@ -24,8 +24,8 @@ try {
 
 // RabbitMQ
 try {
-  echo "Connecting to RabbitMQ at 34.130.27.222...\n";
-  $connection = new AMQPStreamConnection('34.130.27.222', 5672, 'hayk', 'it490');
+  echo "Connecting to RabbitMQ at 34.130.44.170...\n";
+  $connection = new AMQPStreamConnection('34.130.44.170', 5672, 'hayk', 'it490');
   $channel = $connection->channel();
   echo "Connected to RabbitMQ\n";
 } catch (Exception $e) {
@@ -71,8 +71,11 @@ $callback = function ($msg) use ($pdo, $channel, $queueOut) {
       if ($sqlState === '23505') {
         $which = (str_contains($e->getMessage(), 'uq_login_info_email')) ? 'email' : 'username';
         $resp = ['ok' => false, 'error' => "Duplicate $which"];
+<<<<<<< HEAD
       } elseif ($sqlState === '23514') {
         $resp = ['ok' => false, 'error' => 'Check constraint failed (DOB must be 13+ years, etc.)'];
+=======
+>>>>>>> 4056a96523fee386e64b760391875e87d64a056d
       } else {
         $resp = ['ok' => false, 'error' => 'DB error: ' . $e->getMessage()];
       }
