@@ -1,18 +1,11 @@
 CREATE TABLE login_info (
-<<<<<<< HEAD
   id            BIGSERIAL PRIMARY KEY,
   first_name    TEXT        NOT NULL CHECK (length(first_name) <= 80),
   last_name     TEXT        NOT NULL CHECK (length(last_name) <= 80),
   dob           DATE        NOT NULL CHECK (dob <= current_date - INTERVAL '13 years'),
-<<<<<<< HEAD
-  email         CITEXT      NOT NULL,
-  username      CITEXT      NOT NULL,
-  password_hash TEXT        NOT NULL CHECK (password_hash ~ '^\$2[aby]\$'),
-=======
   email         TEXT      NOT NULL,
   username      TEXT      NOT NULL,
-  password TEXT        NOT NULL CHECK (password ~ '^\$2[aby]\$'),
->>>>>>> 4056a96523fee386e64b760391875e87d64a056d
+  password TEXT        NOT NULL,
   created_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
   updated_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
   CONSTRAINT uq_login_info_email    UNIQUE (email),
