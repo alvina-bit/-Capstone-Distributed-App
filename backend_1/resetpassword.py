@@ -1,3 +1,8 @@
+<<<<<<< HEAD:backend_1/resetpassword.py
+=======
+
+# Reset Password Backend
+>>>>>>> 060c9f5afd281d112ae96a1a77a0ebc3eb843f7c:backend_2/resetpassword.py
 
 # Reset Password Backend
 
@@ -9,6 +14,7 @@ from flask import Flask, request, jsonify
 from email.mime.text import MIMEText
 import requests
 
+<<<<<<< HEAD:backend_1/resetpassword.py
 # Node Establishment
 
 NODE_ROLE = os.getenv("NODE_ROLE", "PRIMARY").upper()
@@ -18,6 +24,12 @@ print(f"[NODE] Role={NODE_ROLE}, consumer priority={CONSUMER_PRIORITY}")
 # RabbitMQ Configuration
 
 RABBITMQ_HOST = '34.130.143.24'
+=======
+
+# RabbitMQ Configuration
+
+RABBITMQ_HOST = '34.130.27.222'
+>>>>>>> 060c9f5afd281d112ae96a1a77a0ebc3eb843f7c:backend_2/resetpassword.py
 RABBITMQ_PORT = 5672
 USERNAME = 'hayk'
 PASSWORD = 'it490'
@@ -27,8 +39,13 @@ PASSWORD = 'it490'
 
 SMTP_SERVER = 'smtp.gmail.com'
 SMTP_PORT = 587
+<<<<<<< HEAD:backend_1/resetpassword.py
 EMAIL_USER = "fadimeleika23@gmail.com"
 EMAIL_PASS = "zldh igum eglf bfnt"
+=======
+EMAIL_USER = "wtfit490@gmail.com"
+EMAIL_PASS = "ltpn cysp ovuy skna"
+>>>>>>> 060c9f5afd281d112ae96a1a77a0ebc3eb843f7c:backend_2/resetpassword.py
 
 
 # Establish RabbitMQ connection
@@ -121,9 +138,43 @@ def process_frontend_request(ch, method, properties, body):
             reset_link = f"http://{public_ip}:5001/reset_password?email={email}"
             send_password_reset_email(email, reset_link)
 
+<<<<<<< HEAD:backend_1/resetpassword.py
     except Exception as e:
          print(f"[⚠] Error processing reset request: {e}")
 
+=======
+        # Notifying frontend that reset email was sent
+            response = {'status': 'success', 'message': f'Reset link sent to {email}'}
+            channel.basic_publish(
+                exchange='',
+                routing_key='ResetPass_backend_to_frontend',
+                body=json.dumps(response),
+                properties=pika.BasicProperties(delivery_mode=2)
+            )
+            print(f"[✔] Sent confirmation to frontend for {email}")
+        else:
+            print(f"[❌] Email {email} not found in system.")
+            response = {'status': 'failed', 'message': 'Email not found'}
+            channel.basic_publish(
+                exchange='',
+                routing_key='ResetPass_backend_to_frontend',
+                body=json.dumps(response),
+                properties=pika.BasicProperties(delivery_mode=2)
+            )
+
+    except Exception as e:
+         print(f"[⚠] Error processing reset request: {e}")
+
+
+def process_db_confirmation(ch, method, properties, body):
+    """Handle database confirmations (password updated, etc)."""
+    data = json.loads(body)
+    email = data.get('email')
+    print(f"[DB → Backend] Password reset confirmed for {email}")
+
+
+
+>>>>>>> 060c9f5afd281d112ae96a1a77a0ebc3eb843f7c:backend_2/resetpassword.py
 # Flask Endpoint (used when clicking reset link)
 
 @app.route('/reset_password', methods=['GET', 'POST'])

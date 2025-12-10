@@ -9,6 +9,7 @@ from email.mime.text import MIMEText
 from urllib.parse import urlencode
 import requests
 
+<<<<<<< HEAD:backend_1/registration_backend.py
 # Node Establishment
 NODE_ROLE = os.getenv("NODE_ROLE", "PRIMARY").upper()
 CONSUMER_PRIORITY = 10 if NODE_ROLE == "PRIMARY" else 5
@@ -24,6 +25,19 @@ PASSWORD = 'it490'
 
 # Connecting to RabbitMQ
 
+=======
+
+# RabbitMQ Connection
+
+RABBITMQ_HOST = '34.130.27.222'
+RABBITMQ_PORT = 5672
+USERNAME = 'hayk'
+PASSWORD = 'it490'
+
+
+# Connecting to RabbitMQ
+
+>>>>>>> 060c9f5afd281d112ae96a1a77a0ebc3eb843f7c:backend_2/registeration_backend.py
 credentials = pika.PlainCredentials(USERNAME, PASSWORD)
 parameters = pika.ConnectionParameters(host=RABBITMQ_HOST, port=RABBITMQ_PORT, credentials=credentials)
 connection = pika.BlockingConnection(parameters)
@@ -31,7 +45,10 @@ channel = connection.channel()
 
 
 # Declaring Queues
+<<<<<<< HEAD:backend_1/registration_backend.py
 
+=======
+>>>>>>> 060c9f5afd281d112ae96a1a77a0ebc3eb843f7c:backend_2/registeration_backend.py
 channel.queue_declare(queue='Registration_frontend_to_backend', durable=True)
 channel.queue_declare(queue='Registration_backend_to_database', durable=True)
 
@@ -49,8 +66,13 @@ pending_registrations = {}
 
 # Email Configuration (used for verification emails)
 
+<<<<<<< HEAD:backend_1/registration_backend.py
 EMAIL_USER = "fadimeleika23@gmail.com"
 EMAIL_PASS = "zldh igum eglf bfnt"
+=======
+EMAIL_USER = "wtfit490@gmail.com"
+EMAIL_PASS = "ltpn cysp ovuy skna"
+>>>>>>> 060c9f5afd281d112ae96a1a77a0ebc3eb843f7c:backend_2/registeration_backend.py
 SMTP_SERVER = "smtp.gmail.com"
 SMTP_PORT = 465
 
@@ -148,6 +170,39 @@ def process_frontend_message(ch, method, properties, body):
     else:
         print("[!] Invalid registration format received from frontend.")
 
+<<<<<<< HEAD:backend_1/registration_backend.py
+=======
+
+# Processing Messages from Database → Backend
+
+def process_database_message(ch, method, properties, body):
+    """Handles responses from the database and forwards them to frontend."""
+    data = json.loads(body)
+    print(f"[Database → Backend] Response received: {data}")
+
+    email = None
+    if "user" in data and isinstance(data["user"], dict):
+        email = data["user"].get("email")
+
+    # Determining overall status
+    status = "success" if data.get("ok") else "failed"
+
+    response = {
+        "email": email,
+        "status": status
+    }
+
+    channel.basic_publish(
+        exchange='',
+        routing_key='Registration_backend_to_frontend',
+        body=json.dumps(response),
+        properties=pika.BasicProperties(delivery_mode=2)
+    )
+
+    print(f"[Backend → Frontend] Sent database response: {response}")
+
+
+>>>>>>> 060c9f5afd281d112ae96a1a77a0ebc3eb843f7c:backend_2/registeration_backend.py
 # Email Verification Endpoint (Frontend calls this after clicking email link)
 
 @app.route('/verify_email', methods=['GET'])

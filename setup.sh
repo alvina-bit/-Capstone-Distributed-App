@@ -46,6 +46,7 @@ echo -e "${GREEN}Installing Python dependencies...${NC}"
 <<<<<<< HEAD
 <<<<<<< HEAD
 <<<<<<< HEAD
+<<<<<<< HEAD
 pip3 install --user --upgrade pip
 pip3 install --user \
 flask \
@@ -62,6 +63,9 @@ pip3 install --upgrade pip
 =======
 pip3 install --upgrade pip
 >>>>>>> 4056a96523fee386e64b760391875e87d64a056d
+=======
+pip3 install --upgrade pip
+>>>>>>> 060c9f5afd281d112ae96a1a77a0ebc3eb843f7c
 pip3 install \
     flask \
     pika \

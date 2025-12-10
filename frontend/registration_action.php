@@ -22,7 +22,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 
     // Send message to RabbitMQ queue
-    send_to_queue('Registration_frontend_to_backend', $message);
+    send_to_queue('Registration_frontend_to_backend_q5', $message);
 
     // Redirect user to confirmation page
     header("Location: registration_confirm.php");

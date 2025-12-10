@@ -78,18 +78,28 @@ $username = isset($_SESSION['username']) ? htmlspecialchars($_SESSION['username'
 
 <div class="dash-wrap">
   <h1>Welcome, <?php echo $username; ?> 👋</h1>
+
   <div class="subtitle">
     You’re logged in to <strong>WTF: Where’s The Function</strong>.<br>
     From here you can:
-    <br>- RSVP to events
-    <br>- Rate spots / nightlife
-    <br>- See who's going
+    <br>- Create your own events  
+    <br>- Rate spots / nightlife  
+    <br>- Discover events near you  
   </div>
 
   <div class="row-buttons">
-    <a class="dash-btn" href="rsvp.php">RSVP / Events</a>
+    <!-- UPDATED BUTTONS BELOW -->
+
+    <!-- Create Event instead of RSVP / Events -->
+    <a class="dash-btn" href="create_event.php">Create Event</a>
+
+    <!-- Ratings (unchanged) -->
     <a class="dash-btn" href="ratings.php">Ratings</a>
-    <a class="dash-btn" href="landing.php">Discover</a>
+
+    <!-- Find Events instead of Discover -->
+    <a class="dash-btn" href="maps_test.php">Find Events</a>
+
+    <!-- Logout -->
     <a class="dash-btn logout-btn" href="logout.php">Log Out</a>
   </div>
 </div>

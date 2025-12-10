@@ -17,8 +17,12 @@ AGENT_PORT="${AGENT_PORT:-8000}"
 # =========================
 # SSH Settings
 # =========================
+<<<<<<< HEAD
 # FIXED QUOTING HERE
 SSH_KEY_OPT=${SSH_KEY:+-i "$SSH_KEY"}
+=======
+SSH_KEY_OPT="${SSH_KEY:+-i "$SSH_KEY"}"
+>>>>>>> 060c9f5afd281d112ae96a1a77a0ebc3eb843f7c
 SSH_OPTS=(
   -o BatchMode=yes
   -o StrictHostKeyChecking=accept-new
@@ -154,6 +158,7 @@ fi
 
 
 # =========================
+<<<<<<< HEAD
 # HEALTH CHECKS
 # =========================
 
@@ -251,3 +256,149 @@ status_summary
 
 echo
 echo "[DONE] Orchestration finished (per-node status above)"
+=======
+# STATUS SUMMARY
+# =========================
+status_summary() {
+  echo -e "\n[STATUS] Environment summary"
+
+  # ================
+  # RabbitMQ nodes
+  # ================
+  for VAR in RABBIT_IP RABBIT2_IP RABBIT3_IP; do
+    IP="${!VAR:-}"
+    [ -z "$IP" ] && continue
+    run_ssh_step "RabbitMQ status (${VAR} -> ${IP})" "$RABBIT_USER" "$IP" \
+      "if systemctl is-active --quiet rabbitmq-server; then
+         echo -e '\e[32mACTIVE\e[0m rabbitmq-server';
+       else
+         echo -e '\e[31mINACTIVE\e[0m rabbitmq-server';
+       fi"
+  done
+
+  # =================
+  # PostgreSQL nodes
+  # =================
+  for VAR in DB_IP DB2_IP DB3_IP; do
+    IP="${!VAR:-}"
+    [ -z "$IP" ] && continue
+    run_ssh_step "PostgreSQL status (${VAR} -> ${IP})" "$DB_USER" "$IP" \
+      "if systemctl is-active --quiet postgresql; then
+         echo -e '\e[32mACTIVE\e[0m postgresql';
+       else
+         echo -e '\e[31mINACTIVE\e[0m postgresql';
+       fi"
+  done
+
+  # ===============
+  # Frontend nodes
+  # ===============
+  for VAR in FRONTEND_IP FRONTEND2_IP; do
+    IP="${!VAR:-}"
+    [ -z "$IP" ] && continue
+    run_ssh_step "Apache status (${VAR} -> ${IP})" "$FRONTEND_USER" "$IP" \
+      "if systemctl is-active --quiet apache2; then
+         echo -e '\e[32mACTIVE\e[0m apache2';
+       else
+         echo -e '\e[31mINACTIVE\e[0m apache2';
+       fi"
+  done
+
+  # =====================
+  # Backend1 nodes
+  # =====================
+  for VAR in BACKEND1_1_IP BACKEND1_2_IP; do
+    IP="${!VAR:-}"
+    [ -z "$IP" ] && continue
+    run_ssh_step "Backend1 services (${VAR} -> ${IP})\" \"$SSH_USER\" \"$IP\" "
+      check() {
+        if pgrep -f \"\$1\" >/dev/null; then
+          echo -e \"\e[32mACTIVE\e[0m \$1\";
+        else
+          echo -e \"\e[31mINACTIVE\e[0m \$1\";
+        fi
+      }
+      check registration_backend.py
+      check login_backend.py
+      check resetpassword.py
+    "
+  done
+
+  # =====================
+  # Backend2 node(s)
+  # =====================
+  for VAR in BACKEND2_1_IP; do
+    IP=\"${!VAR:-}\"
+    [ -z \"\$IP\" ] && continue
+    run_ssh_step \"Backend2 services (${VAR} -> ${IP})\" \"$SSH_USER\" \"$IP\" "
+      check() {
+        if pgrep -f \"\$1\" >/dev/null; then
+          echo -e \"\e[32mACTIVE\e[0m \$1\";
+        else
+          echo -e \"\e[31mINACTIVE\e[0m \$1\";
+        fi
+      }
+      check registration_backend.py
+      check login_backend.py
+      check resetpassword.py
+    "
+  done
+
+  # =====================
+  # Load Balancer node(s)
+  # =====================
+  for VAR in LB_IP; do
+    IP=\"${!VAR:-}\"
+    [ -z \"\$IP\" ] && continue
+    run_ssh_step \"Load Balancer status (${VAR} -> ${IP})\" \"$SSH_USER\" \"$IP\" \
+      \"if systemctl is-active --quiet haproxy; then
+         echo -e '\\e[32mACTIVE\\e[0m haproxy';
+       else
+         echo -e '\\e[31mINACTIVE\\e[0m haproxy';
+       fi
+
+       if systemctl is-active --quiet nginx; then
+         echo -e '\\e[32mACTIVE\\e[0m nginx';
+       else
+         echo -e '\\e[31mINACTIVE\\e[0m nginx';
+       fi\"
+  done
+
+  echo \"[STATUS] Done\"
+}
+
+# =========================
+# Agent health checks (if agents deployed)
+# =========================
+echo
+echo "Health checks (Agents):"
+for TAG in \
+  "Rabbit1 $RABBIT_IP" \
+  "Rabbit2 $RABBIT2_IP" \
+  "Rabbit3 $RABBIT3_IP" \
+  "DB1 $DB_IP" \
+  "DB2 $DB2_IP" \
+  "DB3 $DB3_IP" \
+  "Frontend1 $FRONTEND_IP" \
+  "Frontend2 $FRONTEND2_IP" \
+  "Backend1_1 $BACKEND1_IP" \
+  "Backend1_2 $BACKEND1_2_IP" \
+  "Backend2_1 $BACKEND2_IP" \
+  "Backend2_2 $BACKEND2_2_IP"
+do
+  NAME=$(echo "$TAG" | awk '{print $1}')
+  IP=$(echo "$TAG"   | awk '{print $2}')
+  [ -z "$IP" ] && continue
+  printf "  %-11s: " "$NAME"
+  if curl -s -m 5 "http://${IP}:${AGENT_PORT}/status" >/dev/null; then
+    echo "reachable"
+  else
+    echo "unreachable"
+  fi
+done
+
+echo
+echo "[DONE] Orchestration finished (per-node status above)"
+
+
+>>>>>>> 060c9f5afd281d112ae96a1a77a0ebc3eb843f7c
