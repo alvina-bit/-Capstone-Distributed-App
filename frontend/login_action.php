@@ -17,7 +17,8 @@ Flow:
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     // STEP 1: Get the real user's public IP
-    $client_ip = $_SERVER['HTTP_X_FORWARDED_FOR'] ?? $_SERVER['REMOTE_ADDR'];
+   
+$client_ip = $_SERVER['HTTP_X_FORWARDED_FOR'] ?? $_SERVER['REMOTE_ADDR'];
 
     // STEP 2: Build the login payload with IP included
     $formData = [

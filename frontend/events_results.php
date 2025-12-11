@@ -82,13 +82,26 @@ h1 {
 .modal-title { font-size: 1.6rem; color: #ff66cc; }
 .modal-text { color: #ddd; margin: 8px 0; }
 
+/* FIXED BUTTONS (ALL MATCH RSVP STYLE) */
+.modal-buttons {
+    display: flex;
+    flex-direction: column;
+    gap: 15px;
+}
+
 .rsvp-button {
-    background: #ff0084;
-    color: white;
-    padding: 10px 18px;
-    border-radius: 8px;
+    display: block;
     width: 100%;
+    background: #ff0084;
+    color: white !important;
+    padding: 14px 0;
+    border-radius: 12px;
+    font-size: 18px;
+    text-align: center;
+    text-decoration: none !important;
+    border: none;
     cursor: pointer;
+    white-space: nowrap;
 }
 
 #map { 
@@ -117,8 +130,7 @@ h1 {
         $title = htmlspecialchars($e["title"]);
         $date  = htmlspecialchars($e["event_date"]);
         $addr  = htmlspecialchars($e["address"]);
-        $src   = htmlspecialchars($e["source"] ?? "user");
-	$src = htmlspecialchars(!empty($e["created_by"]) ? $e["created_by"] : ($e["source"] ?? "user"));
+        $src   = htmlspecialchars(!empty($e["created_by"]) ? $e["created_by"] : ($e["source"] ?? "user"));
         $desc  = htmlspecialchars($e["description"]);
         $age   = htmlspecialchars($e["age_restriction"] ?? "All");
         $id    = $e["id"];
@@ -129,7 +141,6 @@ h1 {
              "title" => $title,
              "date" => $date,
              "address" => $addr,
-             "source" => $src,
              "description" => $desc,
              "age_restriction" => $age
          ]) ?>)'>
@@ -137,7 +148,7 @@ h1 {
         <div class="event-meta">📅 <?= $date ?></div>
         <div class="event-meta">📍 <?= $addr ?></div>
         <div class="event-meta">🔞 Age: <?= $age ?></div>
-	<div class="event-meta">🗂 Source: <?= $src ?></div>
+        <div class="event-meta">🗂 Source: <?= $src ?></div>
     </div>
     <?php endforeach; ?>
 
@@ -160,7 +171,16 @@ function openModal(data) {
 
     document.getElementById("modal-content").innerHTML = `
         <div class="modal-title">${data.title}</div>
-        <div class="modal-text"><strong>Date:</strong> ${data.date}</div>
+        <div class="modal-text"><strong>Date:</strong> ${
+            new Date(data.date).toLocaleString('en-US', {
+                month: 'long',
+                day: 'numeric',
+                year: 'numeric',
+                hour: 'numeric',
+                minute: 'numeric',
+                hour12: true
+            })
+        }</div>
         <div class="modal-text"><strong>Address:</strong> ${data.address}</div>
         <div class="modal-text"><strong>Age Restriction:</strong> ${data.age_restriction}</div>
         <div class="modal-text"><strong>Description:</strong><br>${data.description}</div>
@@ -170,28 +190,16 @@ function openModal(data) {
         </a>
         <br><br>
 
-<!-- ⭐ RATE EVENT BUTTON -->
-        <a href="event_rate.php?event_id=${data.id}" 
-           class="rsvp-button" 
-           style="display:block; text-align:center; margin-top:10px;">
-           ⭐ Leave a Rating
-        </a>
+        <div class="modal-buttons">
+            <a href="event_rate.php?event_id=${data.id}" class="rsvp-button">Leave a Rating</a>
+            <a href="view_reviews.php?event_id=${data.id}" class="rsvp-button">View Reviews</a>
 
-        <br>
-
-        <!-- ⭐ VIEW REVIEWS BUTTON -->
-        <a href="view_reviews.php?event_id=${data.id}" 
-           class="rsvp-button"
-           style="display:block; text-align:center; margin-top:8px; background:#ff3399;">
-           💬 View Reviews
-        </a>
-
-
-        <form action="rsvp_action.php" method="POST">
-            <input type="hidden" name="event_id" value="${data.id}">
-            <input type="hidden" name="required_age" value="${data.age_restriction}">
-            <button type="submit" class="rsvp-button">RSVP</button>
-        </form>
+            <form action="rsvp_action.php" method="POST">
+                <input type="hidden" name="event_id" value="${data.id}">
+                <input type="hidden" name="required_age" value="${data.age_restriction}">
+                <button type="submit" class="rsvp-button">RSVP</button>
+            </form>
+        </div>
     `;
 
     document.getElementById("modal").style.display = "flex";
@@ -201,7 +209,6 @@ function closeModal() {
     document.getElementById("modal").style.display = "none";
 }
 </script>
-
 
 <script>
 const events = <?= json_encode($events) ?>;
@@ -230,7 +237,7 @@ function initMap() {
             const marker = new google.maps.Marker({
                 map,
                 position: results[0].geometry.location,
-		icon: "http://maps.google.com/mapfiles/ms/icons/yellow-dot.png",
+                icon: "http://maps.google.com/mapfiles/ms/icons/yellow-dot.png",
                 title: ev.title
             });
 
@@ -243,9 +250,8 @@ function initMap() {
                         📅 ${ev.event_date}<br>
                         📍 ${ev.address}<br>
                         🔞 ${ev.age_restriction}<br><br>
-			<strong>Description:</strong><br>
-            ${ev.description || "No description available."}<br><br>
-
+                        <strong>Description:</strong><br>
+                        ${ev.description || "No description available."}<br><br>
                         <a href="${mapsLink}" target="_blank">View on Google Maps</a>
                     </div>
                 `);
@@ -256,8 +262,8 @@ function initMap() {
 }
 </script>
 
-<!-- ⭐ YOUR GOOGLE MAPS KEY INSERTED HERE -->
 <script async src="https://maps.googleapis.com/maps/api/js?key=AIzaSyDutU8isxYfb7dg0HHdZ2j5frUAT7KqZLQ&callback=initMap"></script>
 
 </body>
 </html>
+

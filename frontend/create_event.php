@@ -97,6 +97,10 @@ if (!isset($_SESSION['user_email'])) {
         <label>Date</label>
         <input type="date" name="event_date" required>
 
+	<label for="event_time">Event Time:</label>
+	<input type="time" id="event_time" name="event_time" required>
+
+
         <!-- ⭐ NEW AGE RESTRICTION FIELD -->
         <label>Age Restriction</label>
         <select name="age_restriction" required>
