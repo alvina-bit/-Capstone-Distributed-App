@@ -34,8 +34,8 @@ try {
 }
 
 // Queue names (must match backend expectations)
-$queueIn  = 'ResetPass_backend_to_database';
-$queueOut = 'ResetPass_database_to_backend';
+$queueIn  = 'ResetPass_backend_to_database_q5';
+$queueOut = 'ResetPass_database_to_backend_q5';
 
 // Declare quorum queues
 declare_quorum_queue($channel, $queueIn);
