@@ -1,11 +1,7 @@
 <?php
-
-// Database Registration Consumer (MySQL / MariaDB)
-
 require_once __DIR__ . '/../vendor/autoload.php';
 require_once __DIR__ . '/connection.php';
 use PhpAmqpLib\Message\AMQPMessage;
-
 // Database (MySQL / MariaDB)
 $dsn  = 'mysql:host=127.0.0.1;port=3306;dbname=wtf_app;charset=utf8mb4';
 $user = 'wtf_user';
@@ -20,7 +16,6 @@ try {
 } catch (PDOException $e) {
     die("MySQL connection failed: " . $e->getMessage() . "\n");
 }
-
 // RabbitMQ via clustered helper
 try {
     $connection = create_rabbit_connection();

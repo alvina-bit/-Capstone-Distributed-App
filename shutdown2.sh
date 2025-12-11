@@ -9,7 +9,7 @@ RED="\e[31m"
 YELLOW="\e[33m"
 NO_COLOR="\e[0m"
 
-# -------- Load IPs / config --------
+# Load IPs
 if [[ -f ips.env ]]; then
   # shellcheck disable=SC1091
   source ips.env
@@ -22,12 +22,12 @@ AGENT_PORT="${AGENT_PORT:-8000}"
 FRONTEND_PORT="${FRONTEND_PORT:-7012}"
 SSH_KEY_OPT=${SSH_KEY:+-i "$SSH_KEY"}
 
-# -------- Helpers --------
+# Helpers
 say() { echo -e "${YELLOW}$*${NO_COLOR}"; }
 ok()  { echo -e "${GREEN}$*${NO_COLOR}"; }
 fail(){ echo -e "${RED}$*${NO_COLOR}"; }
 
-# Run remote command via SSH (non-interactive sudo)
+# Run remote command via SSH
 ssh_do () {
   local USER="$1" HOST="$2" CMD="$3"
   ssh -o BatchMode=yes -o StrictHostKeyChecking=no ${SSH_KEY_OPT:-} "${USER}@${HOST}" "sudo -n bash -lc '$CMD'"
@@ -42,7 +42,7 @@ agent_do () {
     -d "{\"cmd\":[\"bash\",\"-lc\",\"${SHELL//\"/\\\"}\"]}" >/dev/null
 }
 
-# Check that a systemd service is inactive on remote host (via SSH)
+# Check that a systemd service is inactive on remote host
 check_systemd_inactive () {
   local USER="$1" HOST="$2" UNIT="$3"
   if ssh -o BatchMode=yes -o StrictHostKeyChecking=no ${SSH_KEY_OPT:-} "${USER}@${HOST}" "systemctl is-active --quiet ${UNIT}"; then
@@ -53,7 +53,7 @@ check_systemd_inactive () {
   fi
 }
 
-# Check that an HTTP port is DOWN (ex. if curl fails)
+# Check that an HTTP port is down
 check_http_down () {
   local HOST="$1" PORT="$2"
   if curl -sS -m 3 --connect-timeout 2 "http://${HOST}:${PORT}/" >/dev/null; then
@@ -64,7 +64,7 @@ check_http_down () {
   fi
 }
 
-# Stop Services (Independent Functions)
+# Stop Services
 
 stop_rabbitmq () {
   say "Displaying Current Status of RabbitMQ..."
@@ -95,7 +95,6 @@ stop_postgres () {
       say "Confirming Shutdown Status of PostgreSQL..."
       ssh_do "${DB_USER}" "${DB_IP}" "systemctl status postgresql";
     else
-      # Some distros use instance units; try generic check
       if ssh -o BatchMode=yes -o StrictHostKeyChecking=no ${SSH_KEY_OPT:-} "${DB_USER}@${DB_IP}" "pg_isready -q" ; then
         fail "PostgreSQL still accepting connections"
       else
@@ -108,15 +107,27 @@ stop_postgres () {
 }
 
 stop_frontend () {
-  say "Stopping PHP Frontend (port ${FRONTEND_PORT}) on ${FRONTEND_IP} via Agent..."
-  agent_do "${FRONTEND_IP}" "PID=\$(lsof -ti tcp:${FRONTEND_PORT} || true); [ -n \"\$PID\" ] && kill \$PID || true"
-  sleep 2
-  if check_http_down "${FRONTEND_IP}" "${FRONTEND_PORT}"; then
-    ok "PHP Frontend stopped"
+    say "Displaying Current Status of PHP Frontend on Port 7012"
+  ssh_do "${FRONTEND_USER}" "${FRONTEND_IP}" "systemctl status apache2";
+  say "Stopping Frontend on ${FRONTEND_IP}..."
+  if ssh_do "${FRONTEND_USER}" "${FRONTEND_IP}" "systemctl stop apache2 || systemctl stop apache2@* || true"; then
+    sleep 2
+    if check_systemd_inactive "${FRONTEND_USER}" "${FRONTEND_IP}" "postgresql"; then
+      ok "Frontend Stopped"
+      say "Confirming Shutdown Status of Frontend..."
+      ssh_do "${FRONTEND_USER}" "${FRONTEND_IP}" "systemctl status apache2";
+    else
+      if ssh -o BatchMode=yes -o StrictHostKeyChecking=no ${SSH_KEY_OPT:-} "${FRONTEND_USER}@${FRONTEND_IP}" "pg_isready -q" ; then
+        fail "${GREEN}Frontend stopped successfully"
+      else
+        ok "Frontend appears down"
+      fi
+    fi
   else
-    fail "PHP Frontend still responding on ${FRONTEND_PORT}"
+    fail "Failed to issue stop for Frontend"
   fi
 }
+
 
 stop_backend1 () {
   say "Stopping Python Backend_1 (port 8000) on ${BACKEND1_IP} via Agent..."
@@ -154,7 +165,7 @@ Usage:
 If no flags are given, you'll be prompted with --pick.
 EOF
 }
-#
+
 do_selected () {
   for item in "$@"; do
     case "$item" in
@@ -178,7 +189,6 @@ interactive_pick () {
     return
   fi
 
-  # normalize input
   CHOICE="${CHOICE// /}"
   IFS=',' read -r A B <<<"$CHOICE"
 
@@ -223,4 +233,3 @@ else
 fi
 
 echo -e "\n${GREEN}Done.${NO_COLOR}"
-

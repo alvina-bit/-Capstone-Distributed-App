@@ -1,7 +1,16 @@
+<<<<<<< HEAD
+#!/usr/bin/bash
+set -u -o pipefail
+
+# =========================
+# Load env
+# =========================
+=======
 #!/usr/bin/env bash
 set -u -o pipefail
 
 # Load env
+>>>>>>> 060c9f5afd281d112ae96a1a77a0ebc3eb843f7c
 if [ -f ips.env ]; then
   # shellcheck disable=SC1091
   source ips.env
@@ -12,12 +21,19 @@ fi
 
 AGENT_PORT="${AGENT_PORT:-8000}"
 
+<<<<<<< HEAD
+# =========================
+# SSH Settings
+# =========================
+SSH_KEY_OPT="${SSH_KEY:+-i "$SSH_KEY"}"
+=======
 # SSH / Agent settings
 SSH_KEY_OPT=""
 if [ -n "${SSH_KEY:-}" ]; then
   SSH_KEY_OPT="-i ${SSH_KEY}"
 fi
 
+>>>>>>> 060c9f5afd281d112ae96a1a77a0ebc3eb843f7c
 SSH_OPTS=(
   -o BatchMode=yes
   -o StrictHostKeyChecking=accept-new
@@ -27,11 +43,24 @@ SSH_OPTS=(
 )
 
 SSH_USER="${SSH_USER:-$USER}"
+<<<<<<< HEAD
+
+RABBIT_USER="${RABBIT_USER:-$SSH_USER}"
+DB_USER="${DB_USER:-$SSH_USER}"
+FRONTEND_USER="${FRONTEND_USER:-$SSH_USER}"
+BACKEND1_USER="${BACKEND1_USER:-$SSH_USER}"
+BACKEND2_USER="${BACKEND2_USER:-$SSH_USER}"
+
+# =========================
+# Helper: call agent
+# =========================
+=======
 RABBIT_USER="${RABBIT_USER:-$SSH_USER}"
 DB_USER="${DB_USER:-$SSH_USER}"
 FRONTEND_USER="${FRONTEND_USER:-$SSH_USER}"
 
 # Helper functions
+>>>>>>> 060c9f5afd281d112ae96a1a77a0ebc3eb843f7c
 call_agent () {
   local IP="$1"; shift
   local JSON="$1"
@@ -40,6 +69,10 @@ call_agent () {
        "http://${IP}:${AGENT_PORT}/start" -d "${JSON}"
 }
 
+<<<<<<< HEAD
+# Run a step (Agent) but DO NOT exit on failure; print status and continue
+=======
+>>>>>>> 060c9f5afd281d112ae96a1a77a0ebc3eb843f7c
 run_step () {
   local LABEL="$1"; shift
   local IP="$1"; shift
@@ -54,6 +87,10 @@ run_step () {
   fi
 }
 
+<<<<<<< HEAD
+# SSH command step
+=======
+>>>>>>> 060c9f5afd281d112ae96a1a77a0ebc3eb843f7c
 run_ssh_step () {
   local LABEL="$1"; shift
   local USER="$1"; shift
@@ -61,7 +98,12 @@ run_ssh_step () {
   local REMOTE_CMD="$1"
 
   printf "[%s] %s ... " "$(date +%H:%M:%S)" "$LABEL"
+<<<<<<< HEAD
+  if OUTPUT="$(ssh "${SSH_OPTS[@]}" $SSH_KEY_OPT "${USER}@${IP}" \
+      "sudo -n bash -lc '$REMOTE_CMD'" 2>&1)"; then
+=======
   if OUTPUT="$(ssh "${SSH_OPTS[@]}" $SSH_KEY_OPT "${USER}@${IP}" "sudo -n ${REMOTE_CMD}" 2>&1)"; then
+>>>>>>> 060c9f5afd281d112ae96a1a77a0ebc3eb843f7c
     echo "OK"
   else
     echo "FAIL"
@@ -69,6 +111,58 @@ run_ssh_step () {
   fi
 }
 
+<<<<<<< HEAD
+run_ssh_bg_step () {
+  local LABEL="$1"; shift
+  local USER="$1"; shift
+  local IP="$1"; shift
+  local REMOTE_CMD="$1"   # e.g. "cd /path && python3 backend1script_CLUSTER.py"
+
+  printf "[%s] %s ... " "$(date +%H:%M:%S)" "$LABEL"
+
+  # Run REMOTE_CMD in background on the remote host and return immediately
+  if OUTPUT="$(
+    ssh "${SSH_OPTS[@]}" $SSH_KEY_OPT "${USER}@${IP}" \
+      "sudo -n bash -lc '(${REMOTE_CMD}) >> /var/log/wtf_orchestrator.log 2>&1 & disown'"
+    2>&1
+  )"; then
+    echo "OK"
+  else
+    echo "FAIL"
+    echo "    └─ $OUTPUT"
+  fi
+}
+
+
+# =========================
+# 1) RabbitMQ: start all nodes
+# =========================
+for VAR in RABBIT_IP RABBIT2_IP RABBIT3_IP; do
+  IP="${!VAR:-}"
+  [ -z "$IP" ] && continue
+  run_ssh_step "Start RABBITMQ (${VAR} -> ${IP})" "$RABBIT_USER" "$IP" \
+    "systemctl start rabbitmq-server && systemctl --no-pager --full status rabbitmq-server | sed -n '1,5p'"
+done
+
+# =========================
+# 2) Database: start all nodes
+# =========================
+for VAR in DB_IP DB2_IP DB3_IP; do
+  IP="${!VAR:-}"
+  [ -z "$IP" ] && continue
+  run_ssh_step "Start DATABASE (${VAR} -> ${IP})" "$DB_USER" "$IP" \
+    "systemctl start postgresql && systemctl --no-pager --full status postgresql | sed -n '1,5p'"
+done
+
+# =========================
+# 3) Frontend: start all Apache nodes
+# =========================
+for VAR in FRONTEND_IP FRONTEND2_IP; do
+  IP="${!VAR:-}"
+  [ -z "$IP" ] && continue
+  run_ssh_step "Start FRONTEND (${VAR} -> ${IP})" "$FRONTEND_USER" "$IP" \
+    "systemctl start apache2 && systemctl --no-pager --full status apache2 | sed -n '1,5p'"
+=======
 # Service status via SSH (RabbitMQ, PostgreSQL, Apache, LB, etc.)
 service_status_ssh () {
   local LABEL="$1"; shift
@@ -214,10 +308,205 @@ for FE_IP in "${FRONTEND_IP:-}" "${FRONTEND2_IP:-}"; do
     run_ssh_step "Start FRONTEND (Apache) on ${FE_IP}" "$FRONTEND_USER" "$FE_IP" \
       "systemctl start apache2 && systemctl --no-pager --full status apache2 | sed -n '1,5p'"
   fi
+>>>>>>> 060c9f5afd281d112ae96a1a77a0ebc3eb843f7c
 done
 
 # 4) Backend 1 nodes
 if [ -n "${BACKEND1_IP:-}" ]; then
+<<<<<<< HEAD
+  run_ssh_bg_step "Start BACKEND_1 Primary" "$BACKEND1_USER" "$BACKEND1_IP" \
+    "cd /home/jma88/IT490/Capstone-Group-05/backend_1 && ([ -x ./run.sh ] && ./run.sh || python3 backend1script_CLUSTER.py)"
+fi
+
+if [ -n "${BACKEND1_2_IP:-}" ]; then
+  run_ssh_bg_step "Start BACKEND_1 Secondary" "$BACKEND1_USER" "$BACKEND1_2_IP" \
+    "cd /home/aa3375/IT490/Capstone-Group-05/backend_1 && ([ -x ./run.sh ] && ./run.sh || python3 backend1script_CLUSTER.py)"
+fi
+
+# 5) Backend 2 nodes
+if [ -n "${BACKEND2_IP:-}" ]; then
+  run_ssh_bg_step "Start BACKEND_2 Primary" "$BACKEND2_USER" "$BACKEND2_IP" \
+    "cd /home/fm362/Capstone-Group-05/backend_2 && ([ -x ./run.sh ] && ./run.sh || bash start_supervisor.sh)"
+fi
+
+if [ -n "${BACKEND2_2_IP:-}" ]; then
+  run_ssh_bg_step "Start BACKEND_2 Secondary" "$BACKEND2_USER" "$BACKEND2_2_IP" \
+    "cd /home/sa2787/Capstone-Group-05/backend_2 && ([ -x ./run.sh ] && ./run.sh || bash start_supervisor.sh)"
+fi
+
+
+# =========================
+# STATUS SUMMARY
+# =========================
+status_summary() {
+  echo -e "\n[STATUS] Environment summary"
+
+  # ================
+  # RabbitMQ nodes
+  # ================
+  for VAR in RABBIT_IP RABBIT2_IP RABBIT3_IP; do
+    IP="${!VAR:-}"
+    [ -z "$IP" ] && continue
+    run_ssh_step "RabbitMQ status (${VAR} -> ${IP})" "$RABBIT_USER" "$IP" \
+      "if systemctl is-active --quiet rabbitmq-server; then
+         echo -e '\e[32mACTIVE\e[0m rabbitmq-server';
+       else
+         echo -e '\e[31mINACTIVE\e[0m rabbitmq-server';
+       fi"
+  done
+
+  # =================
+  # PostgreSQL nodes
+  # =================
+  for VAR in DB_IP DB2_IP DB3_IP; do
+    IP="${!VAR:-}"
+    [ -z "$IP" ] && continue
+    run_ssh_step "PostgreSQL status (${VAR} -> ${IP})" "$DB_USER" "$IP" \
+      "if systemctl is-active --quiet postgresql; then
+         echo -e '\e[32mACTIVE\e[0m postgresql';
+       else
+         echo -e '\e[31mINACTIVE\e[0m postgresql';
+       fi"
+  done
+
+  # ===============
+  # Frontend nodes
+  # ===============
+  for VAR in FRONTEND_IP FRONTEND2_IP; do
+    IP="${!VAR:-}"
+    [ -z "$IP" ] && continue
+    run_ssh_step "Apache status (${VAR} -> ${IP})" "$FRONTEND_USER" "$IP" \
+      "if systemctl is-active --quiet apache2; then
+         echo -e '\e[32mACTIVE\e[0m apache2';
+       else
+         echo -e '\e[31mINACTIVE\e[0m apache2';
+       fi"
+  done
+
+  # =====================
+  # Backend1 nodes
+  # =====================
+  for VAR in BACKEND1_1_IP BACKEND1_2_IP; do
+    IP="${!VAR:-}"
+    [ -z "$IP" ] && continue
+    run_ssh_step "Backend1 services (${VAR} -> ${IP})\" \"$SSH_USER\" \"$IP\" "
+      check() {
+        if pgrep -f \"\$1\" >/dev/null; then
+          echo -e \"\e[32mACTIVE\e[0m \$1\";
+        else
+          echo -e \"\e[31mINACTIVE\e[0m \$1\";
+        fi
+      }
+      check registration_backend.py
+      check login_backend.py
+      check resetpassword.py
+    "
+  done
+
+  # =====================
+  # Backend2 node(s)
+  # =====================
+  for VAR in BACKEND2_1_IP; do
+    IP=\"${!VAR:-}\"
+    [ -z \"\$IP\" ] && continue
+    run_ssh_step \"Backend2 services (${VAR} -> ${IP})\" \"$SSH_USER\" \"$IP\" "
+      check() {
+        if pgrep -f \"\$1\" >/dev/null; then
+          echo -e \"\e[32mACTIVE\e[0m \$1\";
+        else
+          echo -e \"\e[31mINACTIVE\e[0m \$1\";
+        fi
+      }
+      check registration_backend.py
+      check login_backend.py
+      check resetpassword.py
+    "
+  done
+
+  echo \"[STATUS] Done\"
+}
+
+health_checks() {
+  echo
+  echo '================================'
+  echo ' Health checks - services / SSH '
+  echo '================================'
+
+  # ------------------------------
+  # RabbitMQ nodes
+  # ------------------------------
+  for VAR in RABBIT_IP RABBIT2_IP RABBIT3_IP; do
+    IP="${!VAR:-}"
+    [ -z "$IP" ] && continue
+    run_ssh_step "RabbitMQ status ${VAR} -> ${IP}" "$RABBIT_USER" "$IP" '
+      if systemctl is-active --quiet rabbitmq-server; then
+        echo "rabbitmq-server: ACTIVE"
+      else
+        echo "rabbitmq-server: INACTIVE"
+      fi
+    '
+  done
+
+  # ------------------------------
+  # PostgreSQL nodes
+  # ------------------------------
+  for VAR in DB_IP DB2_IP DB3_IP; do
+    IP="${!VAR:-}"
+    [ -z "$IP" ] && continue
+    run_ssh_step "PostgreSQL status ${VAR} -> ${IP}" "$DB_USER" "$IP" '
+      if systemctl is-active --quiet postgresql; then
+        echo "postgresql: ACTIVE"
+      else
+        echo "postgresql: INACTIVE"
+      fi
+    '
+  done
+
+  # ------------------------------
+  # Frontend (Apache) nodes
+  # ------------------------------
+  for VAR in FRONTEND_IP FRONTEND2_IP; do
+    IP="${!VAR:-}"
+    [ -z "$IP" ] && continue
+    run_ssh_step "Apache status ${VAR} -> ${IP}" "$FRONTEND_USER" "$IP" '
+      if systemctl is-active --quiet apache2; then
+        echo "apache2: ACTIVE"
+      elif systemctl is-active --quiet httpd; then
+        echo "httpd: ACTIVE"
+      else
+        echo "apache/httpd: INACTIVE"
+      fi
+    '
+  done
+
+  # ------------------------------
+  # Backend 1 nodes
+  # ------------------------------
+  for VAR in BACKEND1_IP BACKEND1_2_IP; do
+    IP="${!VAR:-}"
+    [ -z "$IP" ] && continue
+    run_ssh_step "Backend1 python3 ${VAR} -> ${IP}" "$BACKEND1_USER" "$IP" '
+      echo "python3 backend processes:"
+      ps aux | grep python3 | grep -E "login_backend|registration_backend|resetpassword" || echo "No backend python3 processes detected"
+    '
+  done
+
+  # ------------------------------
+  # Backend 2 nodes
+  # ------------------------------
+  for VAR in BACKEND2_IP BACKEND2_2_IP; do
+    IP="${!VAR:-}"
+    [ -z "$IP" ] && continue
+    run_ssh_step "Backend2 python3 ${VAR} -> ${IP}" "$BACKEND2_USER" "$IP" '
+      echo "python3 backend processes:"
+      ps aux | grep python3 | grep -E "login_backend|registration_backend|resetpassword" || echo "No backend python3 processes detected"
+    '
+  done
+}
+
+echo
+echo "[DONE] Orchestration finished (per-node status above)"
+=======
   run_ssh_step "Start BACKEND_1 primary" "$BACKEND1_USER" "$BACKEND1_IP" \
     'bash -lc "cd /home/jma88/IT490/Capstone-Group-05/backend_1 && ([ -x ./run.sh ] && ./run.sh || python3 backend1script_CLUSTER.py)"'
 fi
@@ -270,3 +559,4 @@ backend_flask_status "Backend2 secondary" "${BACKEND2_2_IP:-}" "/home/fm362/Caps
 
 echo
 echo "[DONE] Orchestration finished."
+>>>>>>> 060c9f5afd281d112ae96a1a77a0ebc3eb843f7c

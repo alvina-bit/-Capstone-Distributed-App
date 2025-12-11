@@ -6,7 +6,6 @@ SQL:
 CREATE DATABASE wtf_app
   CHARACTER SET utf8mb4
   COLLATE utf8mb4_unicode_ci;
-
 CREATE USER 'wtf_user'@'localhost' IDENTIFIED BY 'wtf_pass';
 
 GRANT ALL PRIVILEGES ON wtf_app.* TO 'wtf_user'@'localhost';

@@ -17,7 +17,12 @@ AGENT_PORT="${AGENT_PORT:-8000}"
 # =========================
 # SSH Settings
 # =========================
+<<<<<<< HEAD
+# FIXED QUOTING HERE
+SSH_KEY_OPT=${SSH_KEY:+-i "$SSH_KEY"}
+=======
 SSH_KEY_OPT="${SSH_KEY:+-i "$SSH_KEY"}"
+>>>>>>> 060c9f5afd281d112ae96a1a77a0ebc3eb843f7c
 SSH_OPTS=(
   -o BatchMode=yes
   -o StrictHostKeyChecking=accept-new
@@ -153,6 +158,105 @@ fi
 
 
 # =========================
+<<<<<<< HEAD
+# HEALTH CHECKS
+# =========================
+
+health_checks() {
+  echo
+  echo '================================'
+  echo ' Health checks - services / SSH '
+  echo '================================'
+
+  # ------------------------------
+  # RabbitMQ nodes
+  # ------------------------------
+  for VAR in RABBIT_IP RABBIT2_IP RABBIT3_IP; do
+    IP="${!VAR:-}"
+    [ -z "$IP" ] && continue
+    run_ssh_step "RabbitMQ status ${VAR} -> ${IP}" "$RABBIT_USER" "$IP" '
+      if systemctl is-active --quiet rabbitmq-server; then
+        echo "rabbitmq-server: ACTIVE"
+      else
+        echo "rabbitmq-server: INACTIVE"
+      fi
+    '
+  done
+
+  # ------------------------------
+  # PostgreSQL nodes
+  # ------------------------------
+  for VAR in DB_IP DB2_IP DB3_IP; do
+    IP="${!VAR:-}"
+    [ -z "$IP" ] && continue
+    run_ssh_step "PostgreSQL status ${VAR} -> ${IP}" "$DB_USER" "$IP" '
+      if systemctl is-active --quiet postgresql; then
+        echo "postgresql: ACTIVE"
+      else
+        echo "postgresql: INACTIVE"
+      fi
+    '
+  done
+
+  # ------------------------------
+  # Frontend (Apache) nodes
+  # ------------------------------
+  for VAR in FRONTEND_IP FRONTEND2_IP; do
+    IP="${!VAR:-}"
+    [ -z "$IP" ] && continue
+    run_ssh_step "Apache status ${VAR} -> ${IP}" "$FRONTEND_USER" "$IP" '
+      if systemctl is-active --quiet apache2; then
+        echo "apache2: ACTIVE"
+      elif systemctl is-active --quiet httpd; then
+        echo "httpd: ACTIVE"
+      else
+        echo "apache/httpd: INACTIVE"
+      fi
+    '
+  done
+
+  # ------------------------------
+  # Backend 1 nodes (python3)
+  # ------------------------------
+  for VAR in BACKEND1_IP BACKEND1_2_IP; do
+    IP="${!VAR:-}"
+    [ -z "$IP" ] && continue
+    run_ssh_step "Backend1 python3 ${VAR} -> ${IP}" "$BACKEND1_USER" "$IP" '
+      echo "python3 backend processes:"
+      ps aux | grep python3 | grep -E "login_backend|registration_backend|resetpassword" || echo "No backend python3 processes detected"
+    '
+  done
+
+  # ------------------------------
+  # Backend 2 nodes (python3)
+  # ------------------------------
+  for VAR in BACKEND2_IP BACKEND2_2_IP; do
+    IP="${!VAR:-}"
+    [ -z "$IP" ] && continue
+    run_ssh_step "Backend2 python3 ${VAR} -> ${IP}" "$BACKEND2_USER" "$IP" '
+      echo "python3 backend processes:"
+      ps aux | grep python3 | grep -E "login_backend|registration_backend|resetpassword" || echo "No backend python3 processes detected"
+    '
+  done
+}
+
+# Simple wrapper that you can reuse elsewhere
+status_summary() {
+  echo
+  echo "[STATUS] Environment summary"
+  health_checks
+  echo "[STATUS] Done"
+}
+
+# =========================
+# RUN SUMMARY + DONE
+# =========================
+
+status_summary
+
+echo
+echo "[DONE] Orchestration finished (per-node status above)"
+=======
 # STATUS SUMMARY
 # =========================
 status_summary() {
@@ -297,3 +401,4 @@ echo
 echo "[DONE] Orchestration finished (per-node status above)"
 
 
+>>>>>>> 060c9f5afd281d112ae96a1a77a0ebc3eb843f7c

@@ -4,9 +4,13 @@ import time
 import os
 
 SERVICES = [
-    ("login_backend2.py", "login_backend2.log"),
-    ("registration_backend2.py", "registration_backend2.log"),
-    ("resetpassword2.py", "resetpassword_backend2.log")
+    ("login_backend2q.py", "login_backend2q.log"),
+    ("registration_backend2q.py", "registration_backend2q.log"),
+    ("resetpassword2_q.py", "resetpassword2_q.log"),
+    ("login_threatmonitoring.py", "login_threatmonitoring.log"),
+    ("events_backend2.py", "events_backend2.log"),
+    ("ratings_backend2.py","ratings_backend2.log"),
+    ("Rsvp_backend2.py","Rsvp_backend2.log")
 ]
 
 processes = {}

@@ -1,13 +1,14 @@
 #!/bin/bash
-cd /home/sa2787/Capstone-Group-05/database || exit 1
 
 echo "Starting PostgreSQL service..."
-systemctl start postgresql   # if using root's crontab and postgres already allowed
+sudo systemctl start postgresql
+cd ~/../sa2787/Capstone-Group-05/database/
 
-sleep 5
+echo "All Database consumers started successfully."
 
-echo "Running database consumers..."
-/usr/bin/php registration_database_consumer.php &
-/usr/bin/php login_database_consumer.php &
-/usr/bin/php reset_password_database_consumer.php &
-
+php registration_database_consumer.php &
+php loginthreat.php &
+php reset_password_database_consumer.php &
+php events_database.php &
+php rsvp_database.php &
+php ratings_database.php

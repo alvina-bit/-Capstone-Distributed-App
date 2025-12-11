@@ -8,6 +8,22 @@ use PhpAmqpLib\Message\AMQPMessage;
 function publish_to_rabbitmq($queue, $payload_json)
 {
     try {
+<<<<<<< HEAD
+        //r configured RabbitMQ constants
+        $connection = new AMQPStreamConnection(
+            RABBIT_IP,
+            RABBIT_PORT,
+            RABBIT_USER,
+            RABBIT_PASS,
+            RABBIT_VHOST
+        );
+        $channel = $connection->channel();
+
+        //equeue exists
+        $channel->queue_declare($queue, false, true, false, false);
+
+        //  Publish with proper content type for JSON
+=======
         // Connect to cluster
         $connection = create_rabbit_connection();
         $channel = $connection->channel();
@@ -16,6 +32,7 @@ function publish_to_rabbitmq($queue, $payload_json)
         declare_quorum_queue($channel, $queue);
 
         // Publish message
+>>>>>>> 060c9f5afd281d112ae96a1a77a0ebc3eb843f7c
         $msg = new AMQPMessage($payload_json, [
             'content_type' => 'application/json',
             'delivery_mode' => 2,
@@ -23,6 +40,10 @@ function publish_to_rabbitmq($queue, $payload_json)
 
         $channel->basic_publish($msg, '', $queue);
 
+<<<<<<< HEAD
+        //n close
+=======
+>>>>>>> 060c9f5afd281d112ae96a1a77a0ebc3eb843f7c
         $channel->close();
         $connection->close();
 

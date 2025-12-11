@@ -56,153 +56,119 @@ $callback = function ($msg) use ($pdo, $channel, $queueOut) {
     $action = $data['action'] ?? '';
 
     // ============================================================
-    // ACTION: SEARCH EVENTS
+    // SEARCH EVENTS
     // ============================================================
     if ($action === 'search_events') {
 
-        $query          = trim($data['query']          ?? '');
-        $address        = trim($data['address']        ?? '');
-        $date           = trim($data['date']           ?? '');
-        $createdBy      = trim($data['created_by']     ?? '');
-        // NEW: optional age restriction filter
-        $ageRestriction = trim($data['age_restriction'] ?? '');
-
-        echo "[Events-DB] SEARCH: query='{$query}', address='{$address}', date='{$date}', created_by='{$createdBy}', age_restriction='{$ageRestriction}'\n";
+        $query     = trim($data['query'] ?? '');
+        $address   = trim($data['address'] ?? '');
+        $date      = trim($data['date'] ?? '');
+        $createdBy = trim($data['created_by'] ?? '');
+        $limit     = isset($data['limit']) ? (int)$data['limit'] : 100;
 
         $sql    = "SELECT * FROM events WHERE 1=1";
         $params = [];
 
-        // If query is ALL or empty → do not filter by text
         if ($query !== '' && $query !== 'ALL') {
-            $sql .= " AND (title LIKE :q OR description LIKE :q)";
+            $sql .= " AND (title LIKE :q OR description LIKE :q OR address LIKE :q)";
             $params[':q'] = "%{$query}%";
         }
 
-        // Optional address filter
         if ($address !== '' && $address !== 'ALL') {
             $sql .= " AND address LIKE :address";
             $params[':address'] = "%{$address}%";
         }
 
-        // Optional exact date filter
         if ($date !== '') {
-            $sql .= " AND event_date = :date";
+            $sql .= " AND DATE(event_date) = :date";
             $params[':date'] = $date;
         }
 
-        // Ignore "unknown" created_by
-        if ($createdBy !== '' && $createdBy !== 'ALL' && $createdBy !== 'unknown') {
+        if ($createdBy !== '' && $createdBy !== 'ALL') {
             $sql .= " AND created_by = :created_by";
             $params[':created_by'] = $createdBy;
         }
 
-        // NEW: optional age restriction filter
-        // Expecting one of: 'All', '18+', '21+' (anything else gets ignored)
-        if ($ageRestriction !== '' && $ageRestriction !== 'ALL') {
-            $allowed = ['All', '18+', '21+'];
-            if (in_array($ageRestriction, $allowed, true)) {
-                $sql .= " AND age_restriction = :age_restriction";
-                $params[':age_restriction'] = $ageRestriction;
-            }
+        $sql .= " ORDER BY event_date ASC";
+
+        if ($limit > 0) {
+            $sql .= " LIMIT {$limit}";
         }
 
         $stmt = $pdo->prepare($sql);
         $stmt->execute($params);
 
         $events = $stmt->fetchAll();
-        $count  = count($events);
-
-        echo "[Events-DB] Found {$count} event(s).\n";
 
         $response = [
-            'ok'                        => true,
-            'events'                    => $events,
-            'event_count'               => $count,
-            'original_frontend_request' => $data,
+            'ok'     => true,
+            'events' => $events,
         ];
 
         $msgOut = new AMQPMessage(json_encode($response), [
             'delivery_mode' => AMQPMessage::DELIVERY_MODE_PERSISTENT,
         ]);
-
         $channel->basic_publish($msgOut, '', $queueOut);
-        echo "[Events-DB → Backend2] Sent {$count} results.\n";
 
         return;
     }
 
     // ============================================================
-    // ACTION: GET ALL EVENTS
-    // ============================================================
-    if ($action === 'get_all_events') {
-
-        echo "[Events-DB] GET ALL EVENTS request received.\n";
-
-        $sql    = "SELECT * FROM events ORDER BY event_date ASC";
-        $stmt   = $pdo->query($sql);
-        $events = $stmt->fetchAll();
-        $count  = count($events);
-
-        $response = [
-            'ok'      => true,
-            'events'  => $events,
-            'count'   => $count,
-            'message' => 'All events returned',
-        ];
-
-        $msgOut = new AMQPMessage(json_encode($response), [
-            'delivery_mode' => AMQPMessage::DELIVERY_MODE_PERSISTENT,
-        ]);
-
-        $channel->basic_publish($msgOut, '', $queueOut);
-        echo "[Events-DB → Backend2] Sent {$count} events.\n";
-
-        return;
-    }
-
-    // ============================================================
-    // ACTION: CREATE EVENT
+    // CREATE EVENT
     // ============================================================
     if ($action === 'create_event') {
-
-        echo "[Events-DB] CREATE EVENT received.\n";
 
         $title       = $data['title']       ?? '';
         $description = $data['description'] ?? '';
         $address     = $data['address']     ?? '';
         $eventDate   = $data['event_date']  ?? '';
+        $eventTime   = $data['event_time']  ?? '';
         $source      = $data['source']      ?? 'user';
         $createdBy   = $data['created_by']  ?? 'system';
 
-        // NEW: age_restriction handling
-        $ageRestriction = $data['age_restriction'] ?? 'All';
-        $allowedAges    = ['All', '18+', '21+'];
-        if (!in_array($ageRestriction, $allowedAges, true)) {
-            $ageRestriction = 'All'; // fallback to safe default
+        // ----------------------------
+        // COMBINE INTO ONE DATETIME
+        // ----------------------------
+        if (preg_match('/^\d{2}:\d{2}$/', $eventTime)) {
+            $eventTime .= ':00';
         }
 
-        $sql = "INSERT INTO events (title, description, address, event_date, age_restriction, source, created_by)
-                VALUES (:title, :description, :address, :event_date, :age_restriction, :source, :created_by)";
+        $event_datetime = "{$eventDate} {$eventTime}";
+
+        echo "[Events-DB] Combined datetime = {$event_datetime}\n";
+
+        if ($title === '' || $eventDate === '' || $eventTime === '') {
+            $response = [
+                'ok'      => false,
+                'message' => 'Missing required fields',
+            ];
+            $msgOut = new AMQPMessage(json_encode($response));
+            $channel->basic_publish($msgOut, '', $queueOut);
+            return;
+        }
+
+        // Insert into SAME COLUMN event_date
+        $sql = "INSERT INTO events 
+                (title, description, address, event_date, source, created_by)
+                VALUES 
+                (:title, :description, :address, :event_date, :source, :created_by)";
 
         $stmt = $pdo->prepare($sql);
         $stmt->execute([
-            ':title'          => $title,
-            ':description'    => $description,
-            ':address'        => $address,
-            ':event_date'     => $eventDate,
-            ':age_restriction'=> $ageRestriction,
-            ':source'         => $source,
-            ':created_by'     => $createdBy,
+            ':title'       => $title,
+            ':description' => $description,
+            ':address'     => $address,
+            ':event_date'  => $event_datetime, // <-- COMBINED DATETIME
+            ':source'      => $source,
+            ':created_by'  => $createdBy,
         ]);
 
         $eventId = $pdo->lastInsertId();
-        echo "[Events-DB] Event created with ID {$eventId} (age_restriction={$ageRestriction}).\n";
 
         $response = [
-            'ok'             => true,
-            'message'        => 'Event created successfully',
-            'event_id'       => $eventId,
-            'age_restriction'=> $ageRestriction,
+            'ok'         => true,
+            'event_id'   => $eventId,
+            'event_date' => $event_datetime,
         ];
 
         $msgOut = new AMQPMessage(json_encode($response), [
@@ -210,7 +176,6 @@ $callback = function ($msg) use ($pdo, $channel, $queueOut) {
         ]);
 
         $channel->basic_publish($msgOut, '', $queueOut);
-        echo "[Events-DB → Backend2] Confirmed event creation.\n";
 
         return;
     }
@@ -218,21 +183,19 @@ $callback = function ($msg) use ($pdo, $channel, $queueOut) {
     // ============================================================
     // UNKNOWN ACTION
     // ============================================================
-    echo "[Events-DB] UNKNOWN ACTION RECEIVED: {$action}\n";
+    $response = [
+        'ok'      => false,
+        'message' => "Unknown action '{$action}'",
+    ];
+
+    $msgOut = new AMQPMessage(json_encode($response));
+    $channel->basic_publish($msgOut, '', $queueOut);
 };
 
 // ------------------------------------------------------------
 // START CONSUMING
 // ------------------------------------------------------------
-$channel->basic_consume(
-    $queueIn,
-    '',
-    false,
-    true,
-    false,
-    false,
-    $callback
-);
+$channel->basic_consume($queueIn, '', false, true, false, false, $callback);
 
 while ($channel->is_consuming()) {
     try {
