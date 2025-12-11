@@ -47,6 +47,7 @@ echo "[Events-DB] Listening on {$queueIn} ...\n";
 $callback = function ($msg) use ($pdo, $channel, $queueOut) {
 
     $data = json_decode($msg->body, true);
+
     if (!is_array($data)) {
         echo "[Events-DB] ERROR: Could not decode JSON.\n";
         return;
@@ -55,7 +56,7 @@ $callback = function ($msg) use ($pdo, $channel, $queueOut) {
     $action = $data['action'] ?? '';
 
     // ============================================================
-    // ACTION: SEARCH EVENTS
+    // SEARCH EVENTS
     // ============================================================
     if ($action === 'search_events') {
 
@@ -64,8 +65,6 @@ $callback = function ($msg) use ($pdo, $channel, $queueOut) {
         $date      = trim($data['date'] ?? '');
         $createdBy = trim($data['created_by'] ?? '');
         $limit     = isset($data['limit']) ? (int)$data['limit'] : 100;
-
-        echo "[Events-DB] SEARCH: '{$query}'\n";
 
         $sql    = "SELECT * FROM events WHERE 1=1";
         $params = [];
@@ -81,7 +80,7 @@ $callback = function ($msg) use ($pdo, $channel, $queueOut) {
         }
 
         if ($date !== '') {
-            $sql .= " AND DATE(event_datetime) = :date";
+            $sql .= " AND DATE(event_date) = :date";
             $params[':date'] = $date;
         }
 
@@ -90,7 +89,8 @@ $callback = function ($msg) use ($pdo, $channel, $queueOut) {
             $params[':created_by'] = $createdBy;
         }
 
-        $sql .= " ORDER BY event_datetime ASC";
+        $sql .= " ORDER BY event_date ASC";
+
         if ($limit > 0) {
             $sql .= " LIMIT {$limit}";
         }
@@ -114,11 +114,9 @@ $callback = function ($msg) use ($pdo, $channel, $queueOut) {
     }
 
     // ============================================================
-    // ACTION: CREATE EVENT
+    // CREATE EVENT
     // ============================================================
     if ($action === 'create_event') {
-
-        echo "[Events-DB] CREATE EVENT received.\n";
 
         $title       = $data['title']       ?? '';
         $description = $data['description'] ?? '';
@@ -129,7 +127,7 @@ $callback = function ($msg) use ($pdo, $channel, $queueOut) {
         $createdBy   = $data['created_by']  ?? 'system';
 
         // ----------------------------
-        // COMBINE DATE + TIME → DATETIME
+        // COMBINE INTO ONE DATETIME
         // ----------------------------
         if (preg_match('/^\d{2}:\d{2}$/', $eventTime)) {
             $eventTime .= ':00';
@@ -137,36 +135,46 @@ $callback = function ($msg) use ($pdo, $channel, $queueOut) {
 
         $event_datetime = "{$eventDate} {$eventTime}";
 
-        echo "[Events-DB] Combined datetime: {$event_datetime}\n";
+        echo "[Events-DB] Combined datetime = {$event_datetime}\n";
 
-        // Insert event using the single DATETIME column
+        if ($title === '' || $eventDate === '' || $eventTime === '') {
+            $response = [
+                'ok'      => false,
+                'message' => 'Missing required fields',
+            ];
+            $msgOut = new AMQPMessage(json_encode($response));
+            $channel->basic_publish($msgOut, '', $queueOut);
+            return;
+        }
+
+        // Insert into SAME COLUMN event_date
         $sql = "INSERT INTO events 
-                (title, description, address, event_datetime, source, created_by)
+                (title, description, address, event_date, source, created_by)
                 VALUES 
-                (:title, :description, :address, :event_datetime, :source, :created_by)";
+                (:title, :description, :address, :event_date, :source, :created_by)";
 
         $stmt = $pdo->prepare($sql);
         $stmt->execute([
-            ':title'          => $title,
-            ':description'    => $description,
-            ':address'        => $address,
-            ':event_datetime' => $event_datetime,
-            ':source'         => $source,
-            ':created_by'     => $createdBy,
+            ':title'       => $title,
+            ':description' => $description,
+            ':address'     => $address,
+            ':event_date'  => $event_datetime, // <-- COMBINED DATETIME
+            ':source'      => $source,
+            ':created_by'  => $createdBy,
         ]);
 
         $eventId = $pdo->lastInsertId();
-        echo "[Events-DB] Event created with ID {$eventId}\n";
 
         $response = [
-            'ok'             => true,
-            'event_id'       => $eventId,
-            'event_datetime' => $event_datetime,
+            'ok'         => true,
+            'event_id'   => $eventId,
+            'event_date' => $event_datetime,
         ];
 
         $msgOut = new AMQPMessage(json_encode($response), [
             'delivery_mode' => AMQPMessage::DELIVERY_MODE_PERSISTENT,
         ]);
+
         $channel->basic_publish($msgOut, '', $queueOut);
 
         return;
