@@ -54,15 +54,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
 
     // --- 8. Hash password ---
 //    if (!$error) {
-<<<<<<< HEAD
-  //      $password_hash = password_hash($password, PASSWORD_BCRYPT);
-    //    if (!preg_match('/^\$2[aby]\$/', $password_hash)) {
-      //      $error = "Password hash generation failed.";
-       // }
-   // }
-=======
-  //  	$password_hash = password_hash($password, PASSWORD_BCRYPT);
->>>>>>> 060c9f5afd281d112ae96a1a77a0ebc3eb843f7c
+  //    $password_hash = password_hash($password, PASSWORD_BCRYPT);
 
     // --- 9. Send to RabbitMQ ---
     if (!$error) {
@@ -78,11 +70,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
      //       "password_hash" => $password_hash
         ];
 
-<<<<<<< HEAD
-        send_to_queue("Registration_frontend_to_backend", $formData);
-=======
         send_to_queue("Registration_frontend_to_backend_q5", $formData);
->>>>>>> 060c9f5afd281d112ae96a1a77a0ebc3eb843f7c
 
         header("Location: registration_confirm.php");
         exit;
@@ -150,5 +138,3 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
 </section>
 </body>
 </html>
-
-
