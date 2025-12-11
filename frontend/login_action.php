@@ -15,21 +15,9 @@ Flow:
 */
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-<<<<<<< HEAD
-    // Collect form data
-    $formData = [
-        'username' => $_POST['username'] ?? '',
-        'email'    => $_POST['email'] ?? '',
-        'password' => $_POST['password'] ?? ''
-    ];
-
-    // ✅ Send login request to RabbitMQ
-    send_to_queue("Login_frontend_to_backend", [
-=======
 
     // STEP 1: Get the real user's public IP
-   
-$client_ip = $_SERVER['HTTP_X_FORWARDED_FOR'] ?? $_SERVER['REMOTE_ADDR'];
+    $client_ip = $_SERVER['HTTP_X_FORWARDED_FOR'] ?? $_SERVER['REMOTE_ADDR'];
 
     // STEP 2: Build the login payload with IP included
     $formData = [
@@ -41,23 +29,15 @@ $client_ip = $_SERVER['HTTP_X_FORWARDED_FOR'] ?? $_SERVER['REMOTE_ADDR'];
 
     // STEP 3: Send message to backend1
     send_to_queue("Login_frontend_to_backend_q5", [
->>>>>>> 060c9f5afd281d112ae96a1a77a0ebc3eb843f7c
         "type"    => "login",
         "payload" => $formData
     ]);
 
-<<<<<<< HEAD
-    // ✅ Immediately go to consumer that handles backend response
-    header("Location: rmq_web_consumer.php?queue=Login_backend_to_frontend");
-=======
     // STEP 4: Redirect to login response consumer
     header("Location: rmq_web_consumer.php?queue=Login_backend_to_frontend_q5");
->>>>>>> 060c9f5afd281d112ae96a1a77a0ebc3eb843f7c
     exit;
 } else {
-    // If someone tries to access directly
     header("Location: login.php");
     exit;
 }
 ?>
-
