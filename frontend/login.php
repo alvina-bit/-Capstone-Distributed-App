@@ -1,11 +1,6 @@
 <?php 
 session_start();
 
-<<<<<<< HEAD
-# 🚨 PREVENT INFINITE LOOP: If already logged in, go to dashboard
-=======
-# If already logged in, go to landing/dashboard
->>>>>>> 060c9f5afd281d112ae96a1a77a0ebc3eb843f7c
 if (isset($_SESSION["username"])) {
     header("Location: landing.php");
     exit();
