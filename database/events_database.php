@@ -99,7 +99,7 @@ $callback = function ($msg) use ($pdo, $channel, $queueOut) {
         // NEW: optional age restriction filter
         // Expecting one of: 'All', '18+', '21+' (anything else gets ignored)
         if ($ageRestriction !== '' && $ageRestriction !== 'ALL') {
-            $allowed = ['All', '18+', '21+'];
+            $allowed = ['All Ages', '18+', '21+'];
             if (in_array($ageRestriction, $allowed, true)) {
                 $sql .= " AND age_restriction = :age_restriction";
                 $params[':age_restriction'] = $ageRestriction;
@@ -175,10 +175,10 @@ $callback = function ($msg) use ($pdo, $channel, $queueOut) {
         $createdBy   = $data['created_by']  ?? 'system';
 
         // NEW: age_restriction handling
-        $ageRestriction = $data['age_restriction'] ?? 'All';
-        $allowedAges    = ['All', '18+', '21+'];
+        $ageRestriction = $data['age_restriction'] ?? 'All Ages';
+        $allowedAges    = ['All Ages', '18+', '21+'];
         if (!in_array($ageRestriction, $allowedAges, true)) {
-            $ageRestriction = 'All'; // fallback to safe default
+            $ageRestriction = 'All Ages'; // fallback to safe default
         }
 
         $sql = "INSERT INTO events (title, description, address, event_date, age_restriction, source, created_by)
