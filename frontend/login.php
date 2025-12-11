@@ -1,6 +1,7 @@
 <?php 
 session_start();
 
+# If already logged in, go to landing/dashboard
 if (isset($_SESSION["username"])) {
     header("Location: landing.php");
     exit();
@@ -104,25 +105,17 @@ if (isset($_SESSION["username"])) {
 
 <div class="login-container">
 
-<<<<<<< HEAD
-  <?php
-=======
     <h1>Welcome Back</h1>
     <p>Log in to access your nightlife dashboard.</p>
 
     <!-- Backend error message -->
     <?php
->>>>>>> 060c9f5afd281d112ae96a1a77a0ebc3eb843f7c
     if (isset($_SESSION['login_error'])) {
         echo "<div class='error'>" . htmlspecialchars($_SESSION['login_error']) . "</div>";
         unset($_SESSION['login_error']);
     }
     ?>
 
-<<<<<<< HEAD
-  <
-
-=======
     <!-- Working login form -->
     <form action="login_action.php" method="POST">
 
@@ -140,4 +133,3 @@ if (isset($_SESSION["username"])) {
 
 </body>
 </html>
->>>>>>> 060c9f5afd281d112ae96a1a77a0ebc3eb843f7c
