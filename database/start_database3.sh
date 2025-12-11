@@ -1,11 +1,7 @@
 #!/bin/bash
 
 # Directory for logs
-<<<<<<< HEAD
-LOG_DIR="/~/"
-=======
 LOG_DIR="/~"
->>>>>>> 060c9f5afd281d112ae96a1a77a0ebc3eb843f7c
 sudo mkdir -p "$LOG_DIR"
 sudo chown "$USER:$USER" "$LOG_DIR"
 

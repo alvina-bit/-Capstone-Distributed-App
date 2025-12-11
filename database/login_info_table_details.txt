@@ -12,56 +12,6 @@ CREATE TABLE login_info (
   CONSTRAINT uq_login_info_username UNIQUE (username)
 );
 
-sa2787@databaseit490:~/Capstone-Group-05/database$ sudo -i -u postgres
-postgres@databaseit490:~$ psql
-psql (15.14 (Debian 15.14-0+deb12u1))
-Type "help" for help.
-
-postgres=# \c wtf_app
-You are now connected to database "wtf_app" as user "postgres".
-wtf_app=# \d login_info
-                                        Table "public.login_info"
-    Column     |           Type           | Collation | Nullable |                Default                 
----------------+--------------------------+-----------+----------+----------------------------------------
- id            | bigint                   |           | not null | nextval('login_info_id_seq'::regclass)
- first_name    | text                     |           | not null | 
- last_name     | text                     |           | not null | 
- dob           | date                     |           | not null | 
- email         | citext                   |           | not null | 
- username      | citext                   |           | not null | 
- password_hash | text                     |           | not null | 
- created_at    | timestamp with time zone |           | not null | now()
- updated_at    | timestamp with time zone |           | not null | now()
-Indexes:
-    "login_info_pkey" PRIMARY KEY, btree (id)
-    "uq_login_info_email" UNIQUE CONSTRAINT, btree (email)
-    "uq_login_info_username" UNIQUE CONSTRAINT, btree (username)
-Check constraints:
-    "login_info_dob_check" CHECK (dob <= (CURRENT_DATE - '13 years'::interval))
-    "login_info_first_name_check" CHECK (length(first_name) <= 80)
-    "login_info_last_name_check" CHECK (length(last_name) <= 80)
-Triggers:
-    trg_login_info_updated_at BEFORE UPDATE ON login_info FOR EACH ROW EXECUTE FUNCTION set_updated_at()
-=======
-  id             BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
-  first_name     VARCHAR(80)     NOT NULL,
-  last_name      VARCHAR(80)     NOT NULL,
-  dob            DATE            NOT NULL,
-  email          VARCHAR(255)    NOT NULL,
-  username       VARCHAR(255)    NOT NULL,
-  password       TEXT            NOT NULL,
-  created_at     DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  updated_at     DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP
-                                 ON UPDATE CURRENT_TIMESTAMP,
-
-  PRIMARY KEY (id),
-  CONSTRAINT uq_login_info_email    UNIQUE (email),
-  CONSTRAINT uq_login_info_username UNIQUE (username),
-
-  CONSTRAINT chk_first_name_len CHECK (CHAR_LENGTH(first_name) <= 80),
-  CONSTRAINT chk_last_name_len  CHECK (CHAR_LENGTH(last_name) <= 80)
-);
-
 DELIMITER $$
 
 CREATE TRIGGER trg_login_info_check_age
@@ -85,4 +35,3 @@ BEGIN
 END$$
 
 DELIMITER ;
->>>>>>> 060c9f5afd281d112ae96a1a77a0ebc3eb843f7c

@@ -6,20 +6,8 @@ SQL:
 CREATE DATABASE wtf_app
   CHARACTER SET utf8mb4
   COLLATE utf8mb4_unicode_ci;
-
-<<<<<<< HEAD
-postgres=# \l+ wtf_app
-                                                                List of databases
-  Name   |  Owner   | Encoding | Collate |  Ctype  | ICU Locale | Locale Provider |    Access privileges    |  Size   | Tablespace | Description 
----------+----------+----------+---------+---------+------------+-----------------+-------------------------+---------+------------+-------------
- wtf_app | wtf_user | UTF8     | C.UTF-8 | C.UTF-8 |            | libc            | =Tc/wtf_user           +| 7813 kB | pg_default | 
-         |          |          |         |         |            |                 | wtf_user=CTc/wtf_user  +|         |            | 
-         |          |          |         |         |            |                 | wtf_app_user=c/wtf_user |         |            | 
-(1 row)
-=======
 CREATE USER 'wtf_user'@'localhost' IDENTIFIED BY 'wtf_pass';
 
 GRANT ALL PRIVILEGES ON wtf_app.* TO 'wtf_user'@'localhost';
 
 FLUSH PRIVILEGES;
->>>>>>> 060c9f5afd281d112ae96a1a77a0ebc3eb843f7c
