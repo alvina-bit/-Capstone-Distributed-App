@@ -5,3 +5,7 @@ venv/
 my_env/
 venv/
 my_env/
+ips.env
+*/.env
+*.env
+
