@@ -15,126 +15,127 @@ try {
     $pdo = new PDO($dsn, $user, $pass, [
         PDO::ATTR_ERRMODE            => PDO::ERRMODE_EXCEPTION,
         PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
+        PDO::ATTR_EMULATE_PREPARES   => false,
     ]);
-
-    echo "Connected to MySQL (wtf_app)\n";
+    echo "[+] Connected to MariaDB successfully.\n";
 } catch (PDOException $e) {
-    die("MySQL connection failed: " . $e->getMessage() . "\n");
+    echo "[!] DB connection failed: " . $e->getMessage() . "\n";
+    exit(1);
 }
 
-// ---- RabbitMQ ----
-try {
-    // Uses helper function from connection.php
-    $connection = create_rabbit_connection();
-    $channel    = $connection->channel();
+// ---- RabbitMQ Setup ----
+$channel = $connection->channel();
 
-    echo "RabbitMQ connection established\n";
-} catch (Exception $e) {
-    die("RabbitMQ connection failed: " . $e->getMessage() . "\n");
-}
+// Incoming queue for reset-password requests
+$queueIn = 'reset_password_queue';
 
-// Queue names (must match backend expectations)
-$queueIn  = 'ResetPass_backend_to_database_q5';
-$queueOut = 'ResetPass_database_to_backend_q5';
+// Outgoing queue for response messages
+$queueOut = 'reset_password_response_queue';
 
-// Declare quorum queues
-declare_quorum_queue($channel, $queueIn);
-declare_quorum_queue($channel, $queueOut);
+$channel->queue_declare($queueIn,  false, true, false, false);
+$channel->queue_declare($queueOut, false, true, false, false);
 
-// ---- Message Handler ----
-$callback = function ($msg) use ($pdo, $channel, $queueOut) {
-    echo "[x] Received reset-password request: {$msg->body}\n";
-    $d = json_decode($msg->body, true) ?: [];
+// Callback when a reset-password message is received
+$callback = function (AMQPMessage $msg) use ($pdo, $channel, $queueOut) {
+    $body = $msg->getBody();
+    echo "[x] Received reset-password request: {$body}\n";
 
-    $login           = $d['login']            ?? null;  // email or username
-    $newPassword     = $d['new_password']     ?? null;
-    $currentPassword = $d['current_password'] ?? null;  // optional for forgot-password flow
+    $d = json_decode($body, true);
+
+    $login       = $d['login'] ?? null; // email or username
+    $newPassword = $d['new_password'] ?? null;
 
     if (!$login || !$newPassword) {
-        $resp = ['ok' => false, 'error' => 'Missing login or new_password'];
-    } else {
-        try {
-            // 1) Look up existing user
-            $stmt = $pdo->prepare("
-                SELECT id, email, username, password
-                FROM login_info
-                WHERE email = :login OR username = :login
-                LIMIT 1
-            ");
-            $stmt->execute([':login' => $login]);
-            $user = $stmt->fetch();
-
-            if (!$user) {
-                echo "[!] User not found: {$login}\n";
-                $resp = ['ok' => false, 'error' => 'User not found'];
-            } else {
-
-                // 2) If current password given, verify it
-                if ($currentPassword !== null && $currentPassword !== '') {
-                    if (!password_verify($currentPassword, $user['password'])) {
-                        echo "[!] Invalid current password for {$login}\n";
-                        $resp = ['ok' => false, 'error' => 'Invalid current password'];
-                        goto send_response;
-                    }
-                }
-
-                // 3) Hash new password
-                $newHash = password_hash($newPassword, PASSWORD_BCRYPT);
-
-                // 4) Update password
-                $stmt = $pdo->prepare("
-                    UPDATE login_info
-                    SET password = :password
-                    WHERE id = :id
-                ");
-                $stmt->execute([
-                    ':password' => $newHash,
-                    ':id'       => $user['id'],
-                ]);
-
-                if ($stmt->rowCount() > 0) {
-                    // 5) Fetch updated user info
-                    $stmt = $pdo->prepare("
-                        SELECT id, email, username, updated_at
-                        FROM login_info
-                        WHERE id = :id
-                        LIMIT 1
-                    ");
-                    $stmt->execute([':id' => $user['id']]);
-                    $row = $stmt->fetch();
-
-                    echo "[✓] Password updated for {$row['username']} ({$row['email']})\n";
-                    $resp = ['ok' => true, 'user' => $row];
-                } else {
-                    echo "[!] Password update failed (no rows affected)\n";
-                    $resp = ['ok' => false, 'error' => 'Update failed'];
-                }
-            }
-        } catch (PDOException $e) {
-            $resp = ['ok' => false, 'error' => 'DB error: ' . $e->getMessage()];
-        }
+        $resp = [
+            "status"  => "error",
+            "message" => "Missing login or new_password."
+        ];
+        $channel->basic_publish(
+            new AMQPMessage(json_encode($resp), ['content_type' => 'application/json']),
+            '',
+            $queueOut
+        );
+        echo "[!] Invalid payload, response sent.\n";
+        return;
     }
 
-    send_response:
-    $out = new AMQPMessage(
-        json_encode($resp),
-        ['delivery_mode' => AMQPMessage::DELIVERY_MODE_PERSISTENT]
-    );
-    $channel->basic_publish($out, '', $queueOut);
+    try {
+        // Verify user exists
+        $stmt = $pdo->prepare("SELECT id, username, email FROM login_info WHERE username = :login OR email = :login LIMIT 1");
+        $stmt->execute(['login' => $login]);
+        $userRow = $stmt->fetch();
 
-    echo "[x] Response sent to backend\n";
+        if (!$userRow) {
+            $resp = [
+                "status"  => "error",
+                "message" => "User not found."
+            ];
+            $channel->basic_publish(
+                new AMQPMessage(json_encode($resp), ['content_type' => 'application/json']),
+                '',
+                $queueOut
+            );
+            echo "[!] User not found: {$login}. Response sent.\n";
+            return;
+        }
+
+        $userId = (int)$userRow['id'];
+
+        // Hash password (bcrypt)
+        $hashedPassword = password_hash($newPassword, PASSWORD_BCRYPT);
+
+        // Update password
+        $upd = $pdo->prepare("UPDATE login_info SET password = :password, updated_at = NOW() WHERE id = :id");
+        $upd->execute([
+            'password' => $hashedPassword,
+            'id'       => $userId
+        ]);
+
+        if ($upd->rowCount() < 1) {
+            $resp = [
+                "status"  => "error",
+                "message" => "Password update failed."
+            ];
+            $channel->basic_publish(
+                new AMQPMessage(json_encode($resp), ['content_type' => 'application/json']),
+                '',
+                $queueOut
+            );
+            echo "[!] Password update failed for user id={$userId}. Response sent.\n";
+            return;
+        }
+
+        $resp = [
+            "status"  => "success",
+            "message" => "Password updated successfully.",
+            "user_id" => $userId
+        ];
+
+        // Send response to RabbitMQ
+        $channel->basic_publish(
+            new AMQPMessage(json_encode($resp), ['content_type' => 'application/json']),
+            '',
+            $queueOut
+        );
+
+        echo "[+] Password updated successfully for user id={$userId}. Response sent.\n";
+
+    } catch (Exception $e) {
+        $resp = [
+            "status"  => "error",
+            "message" => "Server error: " . $e->getMessage()
+        ];
+        $channel->basic_publish(
+            new AMQPMessage(json_encode($resp), ['content_type' => 'application/json']),
+            '',
+            $queueOut
+        );
+        echo "[!] Exception: " . $e->getMessage() . ". Response sent.\n";
+    }
 };
 
-// ---- Consumer Loop ----
-$channel->basic_consume(
-    $queueIn,
-    '',
-    false,
-    true,
-    false,
-    false,
-    $callback
-);
+// Start consuming
+$channel->basic_consume($queueIn, '', false, true, false, false, $callback);
 
 echo "[*] Waiting for password reset requests on '{$queueIn}'...\n";
 
