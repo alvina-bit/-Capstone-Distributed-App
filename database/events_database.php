@@ -56,6 +56,37 @@ $callback = function ($msg) use ($pdo, $channel, $queueOut) {
     $action = $data['action'] ?? '';
 
     // ============================================================
+    // GET ALL EVENTS (compat alias)
+    // ============================================================
+    // Some backends send `get_all_events` instead of `search_events`.
+    // Treat it as an unfiltered fetch.
+    if ($action === 'get_all_events') {
+
+        $limit = isset($data['limit']) ? (int)$data['limit'] : 1000;
+
+        $sql = "SELECT * FROM events ORDER BY event_date ASC";
+        if ($limit > 0) {
+            $sql .= " LIMIT {$limit}";
+        }
+
+        $stmt = $pdo->prepare($sql);
+        $stmt->execute();
+        $events = $stmt->fetchAll();
+
+        $response = [
+            'ok'     => true,
+            'events' => $events,
+        ];
+
+        $msgOut = new AMQPMessage(json_encode($response), [
+            'delivery_mode' => AMQPMessage::DELIVERY_MODE_PERSISTENT,
+        ]);
+        $channel->basic_publish($msgOut, '', $queueOut);
+
+        return;
+    }
+
+    // ============================================================
     // SEARCH EVENTS
     // ============================================================
     if ($action === 'search_events') {
