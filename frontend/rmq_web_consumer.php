@@ -60,12 +60,12 @@ try {
                     $_SESSION['first_name'] = $data['user']['first_name'] ?? '';
                     $_SESSION['last_name']  = $data['user']['last_name'] ?? '';
 
-                    // ⭐ STORE DOB (supports dob OR date_of_birth)
+                    //  STORE DOB (supports dob OR date_of_birth)
                     $_SESSION['dob'] = $data['user']['dob']
                         ?? $data['user']['date_of_birth']
                         ?? null;
 
-                    // ⭐ CALCULATE AGE FROM DOB FOR RSVP
+                    // CALCULATE AGE FROM DOB FOR RSVP
                     if (!empty($_SESSION['dob'])) {
                         try {
                             $dob_date = new DateTime($_SESSION['dob']);
