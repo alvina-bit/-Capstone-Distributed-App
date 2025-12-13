@@ -11,10 +11,10 @@ $user_id  = intval($_SESSION["user_id"]);
 $event_id = intval($_POST["event_id"] ?? 0);
 $required = $_POST["required_age"] ?? "All";
 
-// ⭐ Your registration must store age in session. Example:
+//  Your registration must store age in session. Example:
 $user_age = $_SESSION["age"] ?? 0;
 
-// ⭐ AGE CHECK
+//  AGE CHECK
 if ($required === "18+" && $user_age < 18) {
     $_SESSION["rsvp_error"] = "You must be 18+ to RSVP to this event.";
     header("Location: rsvp_status.php");
