@@ -16,7 +16,7 @@ $payload = [
     "address"         => $_POST['address'],
     "event_date"      => $_POST['event_date'],
     "event_time" => $event_time,
-    "age_restriction" => $_POST['age_restriction'],   // ⭐ REQUIRED
+    "age_restriction" => $_POST['age_restriction'],   
     "source"          => "user",
     "created_by"      => $_SESSION['username'] ?? "unknown"
 ];
