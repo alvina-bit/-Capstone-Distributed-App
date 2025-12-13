@@ -22,10 +22,10 @@ $username = $logged_in
             <li><a href="ratings.php">Ratings</a></li>
 
           
-           <!-- ⭐ Create Event -->
+           <!--  Create Event -->
            <li><a href="create_event.php">Create Event</a></li>
 
-            <!-- ⭐ MAPS PAGE -->
+            <!-- MAPS PAGE -->
             <li><a href="maps_test.php" style="color:#ff0066;">Find Events</a></li>
 
             <li><a href="logout.php">Logout</a></li>
@@ -35,7 +35,7 @@ $username = $logged_in
             <li><a href="registration.php">Register</a></li>
             <li><a href="login.php">Login</a></li>
 
-            <!-- ⭐ MAPS PAGE -->
+            <!-- MAPS PAGE -->
             <li><a href="maps_test.php" style="color:#ff0066;">Maps</a></li>
         <?php endif; ?>
     </ul>
