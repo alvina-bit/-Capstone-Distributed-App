@@ -2,15 +2,13 @@
 set -euo pipefail
 
 # -------- CONFIG --------
-SSH_USER="YOUR_SSH_USER"
+SSH_USER="sa2787"
 SSH_OPTS="-o StrictHostKeyChecking=no -o ConnectTimeout=5"
 
-# If your service name differs, change this (common: mariadb or mysql)
 DB_SERVICE="mariadb"
 
-# MySQL credentials for local wsrep checks (on each node)
 MYSQL_USER="root"
-MYSQL_PWD="YOUR_ROOT_PASSWORD"
+MYSQL_PWD=""
 
 # Nodes (name=ip)
 NODES=(
